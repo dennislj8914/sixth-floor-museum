@@ -1,6 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { NAV_NODES, NAV_EDGES, EXHIBIT_MAP, getRoomForPoint } from './data.js';
 
+export const PLAYER_RADIUS = 0.58;
+
 // Circle vs AABB iterative sliding collision resolution
 export function resolveCollision(pos, radius, colliders) {
   for (let pass = 0; pass < 3; pass++) {
@@ -87,7 +89,7 @@ function nearestNode(x, z, colliders) {
 
 export function findWaypointPath(startX, startZ, endX, endZ, colliders) {
   // Fast direct path if unobstructed
-  if (colliders && !segmentBlocked(startX, startZ, endX, endZ, colliders, 0.42)) {
+  if (colliders && !segmentBlocked(startX, startZ, endX, endZ, colliders, PLAYER_RADIUS)) {
     return [{ x: endX, z: endZ }];
   }
 
@@ -187,6 +189,45 @@ export class PaperPlaneTour {
     this.trailCursor = 0;
     this.planePos = new THREE.Vector3();
     this.planeHeading = 0;
+    this.planeScale = 0.62;
+  }
+
+  _getExhibitFocusY(ex) {
+    if (!ex) return 1.35;
+    if (ex.id === 'brachiosaurus') return 2.45;
+    if (ex.id === 'ocean_guard') return 1.65;
+    if (ex.id === 'triceratops' || ex.id === 'hibiscus_flower' || ex.id === 's1_energy') return 1.5;
+    return 1.32;
+  }
+
+  _getExhibitViewingAngles(fromPos, ex) {
+    const edx = ex.pos.x - fromPos.x;
+    const edz = ex.pos.z - fromPos.z;
+    const horizDist = Math.hypot(edx, edz) || 1;
+    const focusY = this._getExhibitFocusY(ex);
+    const yaw = Math.atan2(-edx, -edz);
+    const pitch = THREE.MathUtils.clamp(Math.atan2(focusY - fromPos.y, horizDist), -0.45, 0.45);
+    return { yaw, pitch, focusY };
+  }
+
+  _getParkedPlanePos(ex, elapsed = 0) {
+    // Park gracefully off to the upper-right side of the exhibit (never between camera & exhibit!)
+    const vx = ex.pos.x - ex.viewPos.x;
+    const vz = ex.pos.z - ex.viewPos.z;
+    const vLen = Math.hypot(vx, vz) || 1;
+    const dirX = vx / vLen;
+    const dirZ = vz / vLen;
+    // Right perpendicular vector in XZ plane: (-dirZ, dirX)
+    const rightX = -dirZ;
+    const rightZ = dirX;
+    const focusY = this._getExhibitFocusY(ex);
+    const sideOffset = ex.id === 'brachiosaurus' ? 2.1 : 1.3;
+    const bob = Math.sin(elapsed * 2.4) * 0.08;
+    return new THREE.Vector3(
+      ex.pos.x + rightX * sideOffset + dirX * 0.15,
+      Math.min(3.8, focusY + 1.15) + bob,
+      ex.pos.z + rightZ * sideOffset + dirZ * 0.15
+    );
   }
 
   _createOrigamiPlaneMesh() {
@@ -311,14 +352,17 @@ export class PaperPlaneTour {
     this.waypoints = findWaypointPath(playerPos.x, playerPos.z, ex.viewPos.x, ex.viewPos.z, this.colliders);
     this.state = 'flying';
 
-    // Place paper plane slightly ahead of player
-    this.planePos.set(playerPos.x, 1.95, playerPos.z);
+    // Place paper plane comfortably ahead of player along the route (at least 2.4m ahead)
+    this.planeScale = 0.62;
+    this.planeGroup.scale.setScalar(this.planeScale);
+    this.planePos.set(playerPos.x, 2.02, playerPos.z);
     if (this.waypoints.length > 0) {
       const dx = this.waypoints[0].x - playerPos.x;
       const dz = this.waypoints[0].z - playerPos.z;
       const d = Math.hypot(dx, dz) || 1;
-      this.planePos.x += (dx / d) * Math.min(2.2, d * 0.6);
-      this.planePos.z += (dz / d) * Math.min(2.2, d * 0.6);
+      const initialLead = Math.min(2.8, Math.max(1.8, d * 0.65));
+      this.planePos.x += (dx / d) * initialLead;
+      this.planePos.z += (dz / d) * initialLead;
       this.planeHeading = Math.atan2(-dx, -dz);
     }
     this.planeGroup.position.copy(this.planePos);
@@ -376,16 +420,20 @@ export class PaperPlaneTour {
       if (distToWp > 0.001) {
         playerState.pos.x += (dx / distToWp) * step;
         playerState.pos.z += (dz / distToWp) * step;
-        resolveCollision(playerState.pos, 0.42, this.colliders);
+        resolveCollision(playerState.pos, PLAYER_RADIUS, this.colliders);
       }
 
-      // Compute paper plane lead position (~2.4m ahead along the remaining polyline)
-      let leadX = targetPt.x;
-      let leadZ = targetPt.z;
-      let remLead = 2.4;
+      // Compute paper plane lead position (~2.8m ahead along the remaining polyline,
+      // seamlessly transitioning to the exhibit side-perch during final approach so the
+      // plane never sits right in front of the player's camera!).
+      const parkedPos = this._getParkedPlanePos(this.targetExhibit, elapsed);
+      const extendedWaypoints = [...this.waypoints, { x: parkedPos.x, z: parkedPos.z }];
+      let leadX = parkedPos.x;
+      let leadZ = parkedPos.z;
+      let remLead = 2.8;
       let curX = playerState.pos.x;
       let curZ = playerState.pos.z;
-      for (const wp of this.waypoints) {
+      for (const wp of extendedWaypoints) {
         const segX = wp.x - curX;
         const segZ = wp.z - curZ;
         const segLen = Math.hypot(segX, segZ);
@@ -402,12 +450,33 @@ export class PaperPlaneTour {
         leadZ = wp.z;
       }
 
-      const targetPlaneY = 1.92 + Math.sin(elapsed * 3.4) * 0.14;
+      const remToStop = computePathLength(playerState.pos.x, playerState.pos.z, this.waypoints);
+      const targetScale = remToStop < 2.2 ? THREE.MathUtils.lerp(0.36, 0.62, remToStop / 2.2) : 0.62;
+      this.planeScale += (targetScale - this.planeScale) * Math.min(1, dt * 6.0);
+      this.planeGroup.scale.setScalar(this.planeScale);
+
+      const targetPlaneY =
+        remToStop < 2.4
+          ? THREE.MathUtils.lerp(parkedPos.y, 2.02, remToStop / 2.4)
+          : 2.02 + Math.sin(elapsed * 3.4) * 0.12;
       const prevPlaneX = this.planePos.x;
       const prevPlaneZ = this.planePos.z;
-      this.planePos.x += (leadX - this.planePos.x) * Math.min(1, dt * 6.0);
-      this.planePos.z += (leadZ - this.planePos.z) * Math.min(1, dt * 6.0);
-      this.planePos.y += (targetPlaneY - this.planePos.y) * Math.min(1, dt * 5.0);
+      this.planePos.x += (leadX - this.planePos.x) * Math.min(1, dt * 9.5);
+      this.planePos.z += (leadZ - this.planePos.z) * Math.min(1, dt * 9.5);
+      this.planePos.y += (targetPlaneY - this.planePos.y) * Math.min(1, dt * 6.5);
+
+      // Guarantee the paper plane never dips too close to the camera around sharp corners
+      const pDx = this.planePos.x - playerState.pos.x;
+      const pDz = this.planePos.z - playerState.pos.z;
+      const pDist = Math.hypot(pDx, pDz);
+      const minClearance = 2.0;
+      if (pDist < minClearance) {
+        const dirX = pDist > 0.01 ? pDx / pDist : leadX - playerState.pos.x;
+        const dirZ = pDist > 0.01 ? pDz / pDist : leadZ - playerState.pos.z;
+        const dLen = Math.hypot(dirX, dirZ) || 1;
+        this.planePos.x = playerState.pos.x + (dirX / dLen) * minClearance;
+        this.planePos.z = playerState.pos.z + (dirZ / dLen) * minClearance;
+      }
       this.planeGroup.position.copy(this.planePos);
 
       // Plane orientation & banking
@@ -421,24 +490,34 @@ export class PaperPlaneTour {
         this.planeHeading += diff * Math.min(1, dt * 7);
         this.planeGroup.rotation.y = this.planeHeading;
         this.planeGroup.rotation.z = THREE.MathUtils.clamp(-diff * 1.4, -0.45, 0.45);
-        this.planeGroup.rotation.x = Math.sin(elapsed * 3.4) * 0.08;
+        this.planeGroup.rotation.x = Math.sin(elapsed * 3.4) * 0.06;
       }
 
-      // Smoothly turn player camera toward the paper plane
-      const lookDx = this.planePos.x - playerState.pos.x;
-      const lookDz = this.planePos.z - playerState.pos.z;
-      if (Math.hypot(lookDx, lookDz) > 0.25) {
-        const desiredYaw = Math.atan2(-lookDx, -lookDz);
-        let yDiff = desiredYaw - playerState.yaw;
+      // Smoothly turn player camera toward the paper plane while flying, and smoothly
+      // blend toward the exhibit center during the last 2.2m so arrival framing is seamless.
+      if (remToStop < 2.2 && this.targetExhibit) {
+        const view = this._getExhibitViewingAngles(playerState.pos, this.targetExhibit);
+        let yDiff = view.yaw - playerState.yaw;
         while (yDiff > Math.PI) yDiff -= Math.PI * 2;
         while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-        playerState.yaw += yDiff * Math.min(1, dt * 4.2);
+        playerState.yaw += yDiff * Math.min(1, dt * 6.0);
+        playerState.pitch += (view.pitch - playerState.pitch) * Math.min(1, dt * 5.0);
+      } else {
+        const lookDx = this.planePos.x - playerState.pos.x;
+        const lookDz = this.planePos.z - playerState.pos.z;
+        if (Math.hypot(lookDx, lookDz) > 0.25) {
+          const desiredYaw = Math.atan2(-lookDx, -lookDz);
+          let yDiff = desiredYaw - playerState.yaw;
+          while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+          while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+          playerState.yaw += yDiff * Math.min(1, dt * 4.2);
+        }
+        playerState.pitch += (-0.04 - playerState.pitch) * Math.min(1, dt * 3.5);
       }
-      playerState.pitch += (-0.04 - playerState.pitch) * Math.min(1, dt * 3.5);
 
       // Advance waypoint when reached
       const isLast = this.waypoints.length === 1;
-      const reachThresh = isLast ? 0.55 : 0.75;
+      const reachThresh = isLast ? 0.35 : 0.72;
       if (Math.hypot(targetPt.x - playerState.pos.x, targetPt.z - playerState.pos.z) < reachThresh) {
         this.waypoints.shift();
         if (this.waypoints.length === 0) {
@@ -466,36 +545,52 @@ export class PaperPlaneTour {
         if (life <= 0) dot.mesh.visible = false;
       }
 
-      const remDist = computePathLength(playerState.pos.x, playerState.pos.z, this.waypoints);
-      this._emitUpdate(remDist);
+      this._emitUpdate(remToStop);
     } else if (this.state === 'arrived' && this.targetExhibit) {
-      // Gently circle paper plane above the exhibit & aim camera smoothly at the exhibit
+      // Keep paper plane scaled down and parked gently off to the upper-right of the exhibit
+      // so it never blocks the camera view of the exhibit!
       const ex = this.targetExhibit;
-      const orbitA = elapsed * 1.4;
-      this.planePos.set(
-        ex.pos.x + Math.cos(orbitA) * 0.85,
-        2.55 + Math.sin(elapsed * 2.8) * 0.14,
-        ex.pos.z + Math.sin(orbitA) * 0.85
-      );
+      const parked = this._getParkedPlanePos(ex, elapsed);
+      this.planeScale += (0.34 - this.planeScale) * Math.min(1, dt * 6.0);
+      this.planeGroup.scale.setScalar(this.planeScale);
+      this.planePos.lerp(parked, Math.min(1, dt * 6.0));
       this.planeGroup.position.copy(this.planePos);
-      this.planeGroup.rotation.y = -orbitA;
-      this.planeGroup.rotation.z = 0.2;
+      // Face gently toward the player from the side perch
+      const toPlayerYaw = Math.atan2(-(playerState.pos.x - this.planePos.x), -(playerState.pos.z - this.planePos.z));
+      this.planeGroup.rotation.y = toPlayerYaw;
+      this.planeGroup.rotation.z = Math.sin(elapsed * 2.2) * 0.08;
       this.planeGroup.rotation.x = 0.04;
 
-      // Turn player toward exhibit
-      const edx = ex.pos.x - playerState.pos.x;
-      const edz = ex.pos.z - playerState.pos.z;
-      const desiredYaw = Math.atan2(-edx, -edz);
-      let yDiff = desiredYaw - playerState.yaw;
+      // Keep camera smoothly framed on the exhibit center
+      const view = this._getExhibitViewingAngles(playerState.pos, ex);
+      let yDiff = view.yaw - playerState.yaw;
       while (yDiff > Math.PI) yDiff -= Math.PI * 2;
       while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-      playerState.yaw += yDiff * Math.min(1, dt * 4.8);
-      playerState.pitch += (-0.06 - playerState.pitch) * Math.min(1, dt * 4.0);
+      playerState.yaw += yDiff * Math.min(1, dt * 6.5);
+      playerState.pitch += (view.pitch - playerState.pitch) * Math.min(1, dt * 5.5);
     }
   }
 
   _arrive(playerState) {
     this.state = 'arrived';
+    // Settle cleanly at the exact viewing spot & frame the exhibit directly
+    if (this.targetExhibit) {
+      playerState.pos.x = this.targetExhibit.viewPos.x;
+      playerState.pos.z = this.targetExhibit.viewPos.z;
+      resolveCollision(playerState.pos, PLAYER_RADIUS, this.colliders);
+
+      const view = this._getExhibitViewingAngles(playerState.pos, this.targetExhibit);
+      playerState.yaw = view.yaw;
+      playerState.pitch = view.pitch;
+
+      const parked = this._getParkedPlanePos(this.targetExhibit, 0);
+      this.planePos.copy(parked);
+      this.planeScale = 0.34;
+      this.planeGroup.scale.setScalar(this.planeScale);
+      this.planeGroup.position.copy(this.planePos);
+    }
+    for (const d of this.trailDots) d.mesh.visible = false;
+
     this._emitUpdate(0);
     if (this.callbacks.onArrive) {
       this.callbacks.onArrive({

@@ -1,6 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { EXHIBIT_MAP } from './data.js';
-import { resolveCollision, findWaypointPath } from './navigation.js';
+import { resolveCollision, findWaypointPath, PLAYER_RADIUS } from './navigation.js';
+
+const MAX_PITCH = 0.96; // ~55 degrees (safely within ±60 degrees)
 
 export class MuseumControls {
   constructor({
@@ -10,6 +12,7 @@ export class MuseumControls {
     playerState,
     colliders,
     floorMeshes,
+    wallMeshes = [],
     interactables,
     interactableDoors,
     woodenDoorState,
@@ -25,6 +28,7 @@ export class MuseumControls {
     this.playerState = playerState;
     this.colliders = colliders;
     this.floorMeshes = floorMeshes;
+    this.wallMeshes = wallMeshes;
     this.interactables = interactables;
     this.interactableDoors = interactableDoors;
     this.woodenDoorState = woodenDoorState;
@@ -163,12 +167,13 @@ export class MuseumControls {
         this.onManualInput();
       }
 
-      const factor = 0.0042 * this.sensitivity;
-      this.playerState.yaw -= dx * factor;
+      const yawFactor = 0.0016 * this.sensitivity;
+      const pitchFactor = 0.0011 * this.sensitivity;
+      this.playerState.yaw -= dx * yawFactor;
       this.playerState.pitch = THREE.MathUtils.clamp(
-        this.playerState.pitch - dy * factor,
-        -1.05,
-        0.92
+        this.playerState.pitch - dy * pitchFactor,
+        -MAX_PITCH,
+        MAX_PITCH
       );
     });
 
@@ -250,35 +255,49 @@ export class MuseumControls {
     this.ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.ndc, this.camera);
 
-    // 1. Check wooden entrance door click
-    const doorHits = this.raycaster.intersectObjects(this.interactableDoors, false);
-    if (doorHits.length > 0 && doorHits[0].distance < 10) {
-      this.woodenDoorState.manualPinned = !this.woodenDoorState.manualPinned;
-      return;
+    // Determine nearest wall distance so clicks never pass through walls into other halls
+    let wallDist = Infinity;
+    if (this.wallMeshes.length > 0) {
+      const wallHits = this.raycaster.intersectObjects(this.wallMeshes, false);
+      if (wallHits.length > 0) wallDist = wallHits[0].distance;
     }
 
-    // 2. Check exhibit click
+    // 1. Check exhibit or exhibit sign/board click FIRST (prioritized over floor movement)
     const exHits = this.raycaster.intersectObjects(this.interactables, false);
-    if (exHits.length > 0 && exHits[0].distance < 14) {
-      const exId = exHits[0].object.userData.exhibitId;
+    const validExHit = exHits.find((h) => h.distance < 34 && h.distance <= wallDist + 0.25);
+    if (validExHit) {
+      const exId = validExHit.object.userData.exhibitId;
       const ex = EXHIBIT_MAP[exId];
       if (ex) {
         this.onManualInput();
         const dist = Math.hypot(ex.pos.x - this.playerState.pos.x, ex.pos.z - this.playerState.pos.z);
-        if (dist <= 6.2) {
+        if (dist <= 8.5 || validExHit.distance <= 8.5) {
           this.cancelAutoWalk();
+          // Face the clicked exhibit cleanly before opening its observation panel
+          const edx = ex.pos.x - this.playerState.pos.x;
+          const edz = ex.pos.z - this.playerState.pos.z;
+          this.playerState.yaw = Math.atan2(-edx, -edz);
           this.onExhibitSelected(exId);
         } else {
+          // Walk smoothly to viewing position and automatically open observation panel on arrival
           this.walkToPoint(ex.viewPos.x, ex.viewPos.z, exId);
         }
         return;
       }
     }
 
+    // 2. Check wooden entrance door click
+    const doorHits = this.raycaster.intersectObjects(this.interactableDoors, false);
+    if (doorHits.length > 0 && doorHits[0].distance < 10 && doorHits[0].distance <= wallDist + 0.25) {
+      this.woodenDoorState.manualPinned = !this.woodenDoorState.manualPinned;
+      return;
+    }
+
     // 3. Click floor to walk (raycast)
     const floorHits = this.raycaster.intersectObjects(this.floorMeshes, false);
-    if (floorHits.length > 0 && floorHits[0].distance < 34) {
-      const p = floorHits[0].point;
+    const validFloorHit = floorHits.find((h) => h.distance < 34 && h.distance <= wallDist + 0.15);
+    if (validFloorHit) {
+      const p = validFloorHit.point;
       this.onManualInput();
       this.walkToPoint(p.x, p.z, null);
     }
@@ -288,7 +307,7 @@ export class MuseumControls {
     if (this.paused) return;
 
     // Q / E keyboard turning
-    const turnSpeed = 1.9 * this.sensitivity;
+    const turnSpeed = 1.45 * this.sensitivity;
     if (this.keys.has('KeyQ')) this.playerState.yaw += turnSpeed * dt;
     if (this.keys.has('KeyE')) this.playerState.yaw -= turnSpeed * dt;
 
@@ -323,9 +342,9 @@ export class MuseumControls {
 
       this.playerState.pos.x += vx;
       this.playerState.pos.z += vz;
-      resolveCollision(this.playerState.pos, 0.42, this.colliders);
+      resolveCollision(this.playerState.pos, PLAYER_RADIUS, this.colliders);
     } else if (this.walkPath.length > 0) {
-      // Click-floor auto-walk
+      // Click-floor / click-exhibit auto-walk
       const target = this.walkPath[0];
       const dx = target.x - this.playerState.pos.x;
       const dz = target.z - this.playerState.pos.z;
@@ -338,7 +357,7 @@ export class MuseumControls {
         const step = Math.min(dist, walkSpeed * dt);
         this.playerState.pos.x += (dx / dist) * step;
         this.playerState.pos.z += (dz / dist) * step;
-        resolveCollision(this.playerState.pos, 0.42, this.colliders);
+        resolveCollision(this.playerState.pos, PLAYER_RADIUS, this.colliders);
       }
 
       // Gently turn toward walking direction if user is not dragging camera
@@ -354,18 +373,36 @@ export class MuseumControls {
       if (moved < 0.004 && dist > 0.45) {
         this.stuckTimer += dt;
         if (this.stuckTimer > 0.7) {
+          const exToOpen = this.pendingExhibitId;
           this.cancelAutoWalk();
+          if (exToOpen) {
+            const ex = EXHIBIT_MAP[exToOpen];
+            if (ex && Math.hypot(ex.pos.x - this.playerState.pos.x, ex.pos.z - this.playerState.pos.z) <= 7.5) {
+              this.onExhibitSelected(exToOpen);
+            }
+          }
+          return;
         }
       } else {
         this.stuckTimer = 0;
       }
 
-      if (Math.hypot(target.x - this.playerState.pos.x, target.z - this.playerState.pos.z) < 0.45) {
+      const isFinalWp = this.walkPath.length === 1;
+      const reachDist = isFinalWp && this.pendingExhibitId ? 0.65 : 0.48;
+      if (Math.hypot(target.x - this.playerState.pos.x, target.z - this.playerState.pos.z) < reachDist) {
         this.walkPath.shift();
         if (this.walkPath.length === 0) {
           const exToOpen = this.pendingExhibitId;
           this.cancelAutoWalk();
-          if (exToOpen) this.onExhibitSelected(exToOpen);
+          if (exToOpen) {
+            const ex = EXHIBIT_MAP[exToOpen];
+            if (ex) {
+              const edx = ex.pos.x - this.playerState.pos.x;
+              const edz = ex.pos.z - this.playerState.pos.z;
+              this.playerState.yaw = Math.atan2(-edx, -edz);
+            }
+            this.onExhibitSelected(exToOpen);
+          }
         }
       }
     }

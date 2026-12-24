@@ -125,7 +125,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xefe8d8);
 scene.fog = new THREE.Fog(0xefe8d8, 28, 56);
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 90);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.08, 90);
 camera.rotation.order = 'YXZ';
 
 // Soft storybook museum daylight
@@ -337,6 +337,8 @@ const paperTour = new PaperPlaneTour(scene, arch.colliders, {
 // ============================================================================
 // Controls Setup
 // ============================================================================
+const allInteractables = [...exhibitSystem.interactables, ...arch.stationSignMeshes];
+
 const controls = new MuseumControls({
   canvas,
   camera,
@@ -344,7 +346,8 @@ const controls = new MuseumControls({
   playerState,
   colliders: arch.colliders,
   floorMeshes: arch.floorMeshes,
-  interactables: exhibitSystem.interactables,
+  wallMeshes: arch.wallMeshes,
+  interactables: allInteractables,
   interactableDoors: arch.interactableDoors,
   woodenDoorState: arch.woodenDoorState,
   joystickEl: joystickZone,
@@ -651,8 +654,8 @@ function animate(now) {
   camera.rotation.y = playerState.yaw;
   camera.rotation.x = playerState.pitch;
 
-  // Update bottom-right location label
-  const room = getRoomForPoint(playerState.pos.x, playerState.pos.z);
+  // Update bottom-right location label immediately as player crosses any doorway threshold
+  const room = getRoomForPoint(playerState.pos.x, playerState.pos.z, playerState.yaw);
   if (room.name !== lastRoomName) {
     lastRoomName = room.name;
     locationLabel.textContent = room.name;
@@ -689,7 +692,7 @@ window.__museumApp = {
   progress,
   openObservationPanel,
   teleportToExhibit,
-  getRoom: () => getRoomForPoint(playerState.pos.x, playerState.pos.z).name
+  getRoom: () => getRoomForPoint(playerState.pos.x, playerState.pos.z, playerState.yaw).name
 };
 
 setLoadingProgress(100, '展館準備就緒，歡迎參觀！');

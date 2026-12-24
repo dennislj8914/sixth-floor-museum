@@ -12,6 +12,8 @@ import {
 export function buildArchitecture(scene) {
   const colliders = [];
   const floorMeshes = [];
+  const wallMeshes = [];
+  const stationSignMeshes = [];
   const interactableDoors = [];
 
   const woodTex = makeWoodFloorTexture('#d8ae7a', '#ca9b64', '#b6844f');
@@ -93,7 +95,8 @@ export function buildArchitecture(scene) {
     }
 
     scene.add(g);
-    if (collide) addBoxCollider(cx, cz, sx, sz);
+    wallMeshes.push(wall);
+    if (collide) addBoxCollider(cx, cz, sx + 0.2, sz + 0.2, 'wall');
     return g;
   }
 
@@ -171,6 +174,19 @@ export function buildArchitecture(scene) {
     }
 
     scene.add(g);
+
+    // Add padded colliders for both archway pillars in world space
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    const localOffset = width / 2 + pillarW / 2;
+    const worldSX = Math.abs(cosR) * (pillarW + 0.22) + Math.abs(sinR) * (pillarD + 0.26);
+    const worldSZ = Math.abs(sinR) * (pillarW + 0.22) + Math.abs(cosR) * (pillarD + 0.26);
+    for (const side of [-1, 1]) {
+      const lx = side * localOffset;
+      const wx = x + lx * cosR;
+      const wz = z - lx * sinR;
+      addBoxCollider(wx, wz, worldSX, worldSZ, 'doorframe');
+    }
     return g;
   }
 
@@ -423,6 +439,11 @@ export function buildArchitecture(scene) {
   const rightDoorPivot = makeWoodenDoorLeaf(1);
   scene.add(doorFrame);
 
+  // Explicit padded colliders for the wooden door frame jambs so the camera can never clip
+  // into the wall or doorframe when walking off-centre toward the wooden door.
+  addBoxCollider(-2.26, 9.85, 0.58, 1.16, 'doorframe');
+  addBoxCollider(2.26, 9.85, 0.58, 1.16, 'doorframe');
+
   const woodenDoorState = {
     openAmount: 0,
     targetOpen: 0,
@@ -515,8 +536,8 @@ export function buildArchitecture(scene) {
     scene.add(hangGroup);
   }
 
-  // Themed zone mats + overhead station signs for S1 & S2 in Central Hall
-  function addZoneAlcove(x, z, w, d, colorHex, title, subtitle, signRotY = 0) {
+  // Themed zone mats + overhead station signs for S1-S5
+  function addZoneAlcove(x, z, w, d, colorHex, title, subtitle, signRotY = 0, exhibitId = null) {
     const rug = new THREE.Mesh(
       new THREE.PlaneGeometry(w, d),
       new THREE.MeshLambertMaterial({ color: colorHex })
@@ -548,14 +569,20 @@ export function buildArchitecture(scene) {
     pb.position.z = -0.06;
     pb.rotation.y = Math.PI;
     signG.add(pf, pb);
+    if (exhibitId) {
+      [plaque, pf, pb].forEach((m) => {
+        m.userData.exhibitId = exhibitId;
+        stationSignMeshes.push(m);
+      });
+    }
     scene.add(signG);
   }
 
-  addZoneAlcove(-8.8, 6.2, 5.2, 5.0, 0xdcebd8, 'S1 能源小偵探', '再生能源科學站', Math.PI / 4);
-  addZoneAlcove(8.8, 6.2, 5.2, 5.0, 0xf2e2cc, 'S2 隔熱小專家', '綠色建築科學站', -Math.PI / 4);
-  addZoneAlcove(-20.6, 7.2, 5.6, 4.6, 0xd4eaf0, 'S3 水循環小工程師', '地球水循環科學站', 0);
-  addZoneAlcove(26.0, 6.5, 5.2, 4.8, 0xdceaf2, 'S4 氣象小預報員', '校園氣象科學站', -Math.PI / 4);
-  addZoneAlcove(26.0, -8.2, 5.4, 4.8, 0xd8edd9, 'S5 植物小園丁', '溫室栽培科學站', -Math.PI * 0.75);
+  addZoneAlcove(-8.8, 6.2, 5.2, 5.0, 0xdcebd8, 'S1 能源小偵探', '再生能源科學站', Math.PI / 4, 's1_energy');
+  addZoneAlcove(8.8, 6.2, 5.2, 5.0, 0xf2e2cc, 'S2 隔熱小專家', '綠色建築科學站', -Math.PI / 4, 's2_insulation');
+  addZoneAlcove(-20.6, 7.2, 5.6, 4.6, 0xd4eaf0, 'S3 水循環小工程師', '地球水循環科學站', 0, 's3_water');
+  addZoneAlcove(26.0, 6.5, 5.2, 4.8, 0xdceaf2, 'S4 氣象小預報員', '校園氣象科學站', -Math.PI / 4, 's4_weather');
+  addZoneAlcove(26.0, -8.2, 5.4, 4.8, 0xd8edd9, 'S5 植物小園丁', '溫室栽培科學站', -Math.PI * 0.75, 's5_gardener');
 
   // Decorative plants in Central Hall corners
   addPottedPlant(-4.4, -12.6, 1.0);
@@ -697,6 +724,8 @@ export function buildArchitecture(scene) {
   return {
     colliders,
     floorMeshes,
+    wallMeshes,
+    stationSignMeshes,
     woodenDoorState,
     interactableDoors,
     shadowTex

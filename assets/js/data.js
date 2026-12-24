@@ -637,11 +637,26 @@ export const NAV_EDGES = [
   ['botanical_center', 'botanical_s']
 ];
 
-export function getRoomForPoint(x, z) {
-  for (const r of ROOMS) {
-    if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
-      return r;
+export function getRoomForPoint(x, z, yaw = null) {
+  let px = x;
+  let pz = z;
+
+  // When crossing any doorway threshold, probe slightly ahead along the camera heading
+  // so the location label updates immediately upon entering the doorway rather than lagging.
+  if (typeof yaw === 'number') {
+    const inWoodenDoor = Math.abs(x) <= 2.4 && z >= 9.1 && z <= 10.9;
+    const inDragonArch = Math.abs(x) <= 3.2 && z >= -14.9 && z <= -13.1;
+    const inAnimalArch = z >= -4.2 && z <= 2.2 && x >= -12.9 && x <= -11.1;
+    const inBotanicalArch = z >= -4.2 && z <= 2.2 && x >= 11.1 && x <= 12.9;
+    if (inWoodenDoor || inDragonArch || inAnimalArch || inBotanicalArch) {
+      px += -Math.sin(yaw) * 0.55;
+      pz += -Math.cos(yaw) * 0.55;
     }
   }
-  return ROOMS[1];
+
+  if (pz > 10.0) return ROOMS[0]; // 六樓升降機大堂
+  if (pz < -14.0) return ROOMS[2]; // 巨龍骨架廳
+  if (px < -12.0) return ROOMS[3]; // 動物生態廳
+  if (px > 12.0) return ROOMS[4]; // 植物溫室廳
+  return ROOMS[1]; // 中央科學大堂
 }
