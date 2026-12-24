@@ -332,7 +332,7 @@ const paperTour = new PaperPlaneTour(scene, arch.colliders, {
     $('congrats-sub').textContent = `你已完成 ${progress.completedTours.size} / ${TOURS.length} 條主題導賞路線，歡迎繼續探索其他展廳！`;
     openModal('modal-congrats');
   }
-});
+}, exhibitSystem.boardPositions);
 
 // ============================================================================
 // Controls Setup
@@ -644,6 +644,9 @@ function animate(now) {
   if (!anyModalOpen()) {
     controls.update(dt, elapsed);
     paperTour.update(dt, elapsed, playerState);
+    if (!paperTour.isActive && Math.abs(playerState.pos.y - MUSEUM_INFO.spawn.y) > 0.002) {
+      playerState.pos.y += (MUSEUM_INFO.spawn.y - playerState.pos.y) * Math.min(1, dt * 6.0);
+    }
   }
 
   arch.woodenDoorState.update(dt, playerState.pos, paperTour.getPlanePosition());

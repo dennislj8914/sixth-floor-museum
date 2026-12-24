@@ -167,8 +167,8 @@ export class MuseumControls {
         this.onManualInput();
       }
 
-      const yawFactor = 0.0016 * this.sensitivity;
-      const pitchFactor = 0.0011 * this.sensitivity;
+      const yawFactor = 0.0009 * this.sensitivity;
+      const pitchFactor = 0.0006 * this.sensitivity;
       this.playerState.yaw -= dx * yawFactor;
       this.playerState.pitch = THREE.MathUtils.clamp(
         this.playerState.pitch - dy * pitchFactor,

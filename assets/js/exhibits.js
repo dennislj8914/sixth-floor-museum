@@ -6,6 +6,7 @@ export function buildExhibits(scene, colliders, shadowTex) {
   const interactables = [];
   const animatedHooks = [];
   const beacons = new Map();
+  const boardPositions = new Map();
 
   // Shared materials for crisp low-poly storybook aesthetics
   const boneMat = new THREE.MeshLambertMaterial({ color: 0xf0e6d2 });
@@ -108,6 +109,10 @@ export function buildExhibits(scene, colliders, shadowTex) {
 
     boardGroup.add(holder);
     parent.add(boardGroup);
+    boardPositions.set(exhibit.id, {
+      x: exhibit.pos.x + localPos.x,
+      z: exhibit.pos.z + localPos.z
+    });
   }
 
   function addHotspotBeacon(parent, exhibitId, yPos) {
@@ -1173,6 +1178,7 @@ export function buildExhibits(scene, colliders, shadowTex) {
 
   return {
     interactables,
+    boardPositions,
     update,
     setExhibitCollectedVisual
   };

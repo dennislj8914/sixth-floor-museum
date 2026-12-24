@@ -159,17 +159,21 @@ export function computePathLength(fromX, fromZ, waypoints) {
 // ============================================================================
 // White Origami Paper Plane (白色摺紙燕) Guided Tour Controller
 // ============================================================================
+const ARRIVAL_EYE_Y = 1.88; // Slightly raised showcase eye height (1.7–2.0m)
+
 export class PaperPlaneTour {
-  constructor(scene, colliders, callbacks) {
+  constructor(scene, colliders, callbacks, boardPositions = null) {
     this.scene = scene;
     this.colliders = colliders;
     this.callbacks = callbacks || {};
+    this.boardPositions = boardPositions || new Map();
 
     this.activeTour = null;
     this.stopIndex = 0;
     this.state = 'idle'; // 'idle' | 'flying' | 'arrived'
     this.waypoints = [];
     this.targetExhibit = null;
+    this.arrivalSpot = null;
 
     this.planeGroup = this._createOrigamiPlaneMesh();
     this.planeGroup.visible = false;
@@ -194,10 +198,127 @@ export class PaperPlaneTour {
 
   _getExhibitFocusY(ex) {
     if (!ex) return 1.35;
-    if (ex.id === 'brachiosaurus') return 2.45;
+    if (ex.id === 'brachiosaurus') return 2.55;
     if (ex.id === 'ocean_guard') return 1.65;
-    if (ex.id === 'triceratops' || ex.id === 'hibiscus_flower' || ex.id === 's1_energy') return 1.5;
-    return 1.32;
+    if (ex.id === 'triceratops' || ex.id === 'hibiscus_flower' || ex.id === 's1_energy') return 1.48;
+    return 1.35;
+  }
+
+  _isSpotClear(x, z, radius = PLAYER_RADIUS + 0.1) {
+    const p = new THREE.Vector3(x, 1.65, z);
+    resolveCollision(p, radius, this.colliders);
+    return Math.hypot(p.x - x, p.z - z) < 0.01;
+  }
+
+  _isSightlineClear(fromX, fromZ, ex) {
+    // Check that no wall or OTHER exhibit blocks the view from (fromX, fromZ) to ex.pos
+    const dx = ex.pos.x - fromX;
+    const dz = ex.pos.z - fromZ;
+    const dist = Math.hypot(dx, dz);
+    const steps = Math.max(4, Math.ceil(dist / 0.45));
+    const selfTag = `exhibit:${ex.id}`;
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const x = fromX + dx * t;
+      const z = fromZ + dz * t;
+      for (const c of this.colliders) {
+        if (!c.enabled || c.tag === selfTag) continue;
+        if (x >= c.minX - 0.15 && x <= c.maxX + 0.15 && z >= c.minZ - 0.15 && z <= c.maxZ + 0.15) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  _computeShowcaseSpot(ex) {
+    // General showcase arrival camera placement:
+    // Pull back to >= 6m (7.6m for Brachiosaurus), offset laterally so the sign board sits
+    // near the edge of the frame rather than blocking the exhibit, and slide inward along
+    // the view axis if any candidate collides with a wall or another exhibit.
+    const fx = ex.viewPos.x - ex.pos.x;
+    const fz = ex.viewPos.z - ex.pos.z;
+    const fLen = Math.hypot(fx, fz) || 1;
+    const dirX = fx / fLen;
+    const dirZ = fz / fLen;
+    const rightX = -dirZ;
+    const rightZ = dirX;
+
+    const exRoomId = getRoomForPoint(ex.pos.x, ex.pos.z).id;
+    const board = this.boardPositions.get(ex.id) || null;
+    const maxHalf = Math.max(ex.collider.halfX, ex.collider.halfZ);
+    const idealDist = ex.id === 'brachiosaurus' ? 7.6 : maxHalf >= 1.6 ? 6.5 : 6.0;
+
+    // Candidate lateral offsets (in metres along perpendicular axis at idealDist).
+    // If there is a lectern board, test front-3/4 angles (up to ~40°) so the board moves
+    // cleanly past its half-width (~0.6m) away from the exhibit's center sightline;
+    // if the exhibit itself is a flat board (no separate lectern), prefer front-centre.
+    const lateralCandidates = board
+      ? [-4.4, 4.4, -3.8, 3.8, -5.0, 5.0, -3.2, 3.2, -2.6, 2.6, -2.0, 2.0]
+      : [0, -1.0, 1.0, -1.8, 1.8];
+
+    let best = null;
+    let bestScore = -Infinity;
+
+    for (const lat of lateralCandidates) {
+      // Normalized ray direction for this lateral angle from exhibit front
+      const rayX = dirX * idealDist + rightX * lat;
+      const rayZ = dirZ * idealDist + rightZ * lat;
+      const rayLen = Math.hypot(rayX, rayZ) || 1;
+      const ux = rayX / rayLen;
+      const uz = rayZ / rayLen;
+
+      // Slide along this view axis from idealDist inward until collision-free
+      for (let d = idealDist; d >= 3.6; d -= 0.25) {
+        const cx = ex.pos.x + ux * d;
+        const cz = ex.pos.z + uz * d;
+        if (getRoomForPoint(cx, cz).id !== exRoomId) continue;
+        if (!this._isSpotClear(cx, cz, PLAYER_RADIUS + 0.12)) continue;
+        if (!this._isSightlineClear(cx, cz, ex)) continue;
+
+        const actualDist = Math.hypot(cx - ex.pos.x, cz - ex.pos.z);
+        // Lateral distance (metres) & angular separation of the lectern sign board from sightline
+        let boardSepDeg = 18;
+        let boardLateralM = 1.2;
+        if (board) {
+          const toExX = ex.pos.x - cx;
+          const toExZ = ex.pos.z - cz;
+          const toBdX = board.x - cx;
+          const toBdZ = board.z - cz;
+          const eLen = Math.hypot(toExX, toExZ) || 1;
+          const bLen = Math.hypot(toBdX, toBdZ) || 1;
+          const cosA = THREE.MathUtils.clamp((toExX * toBdX + toExZ * toBdZ) / (eLen * bLen), -1, 1);
+          boardSepDeg = (Math.acos(cosA) * 180) / Math.PI;
+          boardLateralM = Math.abs(toBdX * (-toExZ / eLen) + toBdZ * (toExX / eLen));
+        }
+
+        // Front-facing alignment (stay comfortably in front-3/4 of the exhibit)
+        const frontDot = ux * dirX + uz * dirZ;
+        const frontAngleDeg = (Math.acos(THREE.MathUtils.clamp(frontDot, -1, 1)) * 180) / Math.PI;
+
+        // Score: prioritize full showcase distance (>= 5.8m), open floor space around the camera
+        // (preferring hall interior over tight corners/adjacent pedestals), board laterally clear
+        // of exhibit centre (>= 0.72m / >= 8.5°), and clean front-3/4 viewing angle (<= 40°).
+        let score = Math.min(actualDist, idealDist) * 3.0;
+        if (actualDist >= 5.75) score += 10.0;
+        if (this._isSpotClear(cx, cz, 1.8)) score += 7.0;
+        if (board) {
+          score += Math.min(boardLateralM, 1.2) * 12.0;
+          score += Math.min(boardSepDeg, 12) * 0.8;
+          if (boardLateralM < 0.7) score -= 18;
+        }
+        score -= Math.max(0, frontAngleDeg - 38) * 0.9;
+
+        if (score > bestScore) {
+          bestScore = score;
+          best = { x: cx, z: cz, eyeY: ARRIVAL_EYE_Y, dist: actualDist, boardSepDeg, boardLateralM };
+        }
+        break; // Found farthest free spot along this ray
+      }
+    }
+
+    if (best) return best;
+    return { x: ex.viewPos.x, z: ex.viewPos.z, eyeY: ARRIVAL_EYE_Y, dist: fLen, boardSepDeg: 0 };
   }
 
   _getExhibitViewingAngles(fromPos, ex) {
@@ -210,23 +331,36 @@ export class PaperPlaneTour {
     return { yaw, pitch, focusY };
   }
 
-  _getParkedPlanePos(ex, elapsed = 0) {
-    // Park gracefully off to the upper-right side of the exhibit (never between camera & exhibit!)
-    const vx = ex.pos.x - ex.viewPos.x;
-    const vz = ex.pos.z - ex.viewPos.z;
+  _getParkedPlanePos(ex, elapsed = 0, viewOrigin = null) {
+    // Park gracefully off to the upper side of the exhibit (never between camera & exhibit!)
+    const origin = viewOrigin || this.arrivalSpot || ex.viewPos;
+    const vx = ex.pos.x - origin.x;
+    const vz = ex.pos.z - origin.z;
     const vLen = Math.hypot(vx, vz) || 1;
     const dirX = vx / vLen;
     const dirZ = vz / vLen;
-    // Right perpendicular vector in XZ plane: (-dirZ, dirX)
-    const rightX = -dirZ;
-    const rightZ = dirX;
+    // Right perpendicular vector in XZ plane relative to camera->exhibit sightline
+    let rightX = -dirZ;
+    let rightZ = dirX;
+
+    // If the sign board sits on the right side of the sightline, park the paper plane on the
+    // opposite upper-left side so framing stays balanced and uncluttered!
+    const board = this.boardPositions.get(ex.id);
+    if (board) {
+      const bSide = (board.x - ex.pos.x) * rightX + (board.z - ex.pos.z) * rightZ;
+      if (bSide > 0.2) {
+        rightX = -rightX;
+        rightZ = -rightZ;
+      }
+    }
+
     const focusY = this._getExhibitFocusY(ex);
-    const sideOffset = ex.id === 'brachiosaurus' ? 2.1 : 1.3;
+    const sideOffset = ex.id === 'brachiosaurus' ? 2.4 : 1.55;
     const bob = Math.sin(elapsed * 2.4) * 0.08;
     return new THREE.Vector3(
-      ex.pos.x + rightX * sideOffset + dirX * 0.15,
-      Math.min(3.8, focusY + 1.15) + bob,
-      ex.pos.z + rightZ * sideOffset + dirZ * 0.15
+      ex.pos.x + rightX * sideOffset + dirX * 0.25,
+      Math.min(3.8, focusY + 1.25) + bob,
+      ex.pos.z + rightZ * sideOffset + dirZ * 0.25
     );
   }
 
@@ -349,7 +483,14 @@ export class PaperPlaneTour {
     const stop = this.activeTour.stops[this.stopIndex];
     const ex = EXHIBIT_MAP[stop.exhibitId];
     this.targetExhibit = ex;
-    this.waypoints = findWaypointPath(playerPos.x, playerPos.z, ex.viewPos.x, ex.viewPos.z, this.colliders);
+    this.arrivalSpot = this._computeShowcaseSpot(ex);
+    this.waypoints = findWaypointPath(
+      playerPos.x,
+      playerPos.z,
+      this.arrivalSpot.x,
+      this.arrivalSpot.z,
+      this.colliders
+    );
     this.state = 'flying';
 
     // Place paper plane comfortably ahead of player along the route (at least 2.4m ahead)
@@ -376,6 +517,7 @@ export class PaperPlaneTour {
     this.state = 'idle';
     this.activeTour = null;
     this.targetExhibit = null;
+    this.arrivalSpot = null;
     this.waypoints = [];
     this.planeGroup.visible = false;
     for (const d of this.trailDots) d.mesh.visible = false;
@@ -451,7 +593,10 @@ export class PaperPlaneTour {
       }
 
       const remToStop = computePathLength(playerState.pos.x, playerState.pos.z, this.waypoints);
-      const targetScale = remToStop < 2.2 ? THREE.MathUtils.lerp(0.36, 0.62, remToStop / 2.2) : 0.62;
+      // Smoothly lift eye height to showcase height during final 2.5m approach
+      const targetEyeY = remToStop < 2.5 ? THREE.MathUtils.lerp(ARRIVAL_EYE_Y, 1.65, remToStop / 2.5) : 1.65;
+      playerState.pos.y += (targetEyeY - playerState.pos.y) * Math.min(1, dt * 5.0);
+      const targetScale = remToStop < 2.2 ? THREE.MathUtils.lerp(0.32, 0.62, remToStop / 2.2) : 0.62;
       this.planeScale += (targetScale - this.planeScale) * Math.min(1, dt * 6.0);
       this.planeGroup.scale.setScalar(this.planeScale);
 
@@ -547,11 +692,11 @@ export class PaperPlaneTour {
 
       this._emitUpdate(remToStop);
     } else if (this.state === 'arrived' && this.targetExhibit) {
-      // Keep paper plane scaled down and parked gently off to the upper-right of the exhibit
+      // Keep paper plane scaled down and parked gently off to the upper side of the exhibit
       // so it never blocks the camera view of the exhibit!
       const ex = this.targetExhibit;
-      const parked = this._getParkedPlanePos(ex, elapsed);
-      this.planeScale += (0.34 - this.planeScale) * Math.min(1, dt * 6.0);
+      const parked = this._getParkedPlanePos(ex, elapsed, this.arrivalSpot);
+      this.planeScale += (0.32 - this.planeScale) * Math.min(1, dt * 6.0);
       this.planeGroup.scale.setScalar(this.planeScale);
       this.planePos.lerp(parked, Math.min(1, dt * 6.0));
       this.planeGroup.position.copy(this.planePos);
@@ -561,7 +706,8 @@ export class PaperPlaneTour {
       this.planeGroup.rotation.z = Math.sin(elapsed * 2.2) * 0.08;
       this.planeGroup.rotation.x = 0.04;
 
-      // Keep camera smoothly framed on the exhibit center
+      // Maintain showcase eye height and keep camera smoothly framed on the exhibit center
+      playerState.pos.y += (ARRIVAL_EYE_Y - playerState.pos.y) * Math.min(1, dt * 6.0);
       const view = this._getExhibitViewingAngles(playerState.pos, ex);
       let yDiff = view.yaw - playerState.yaw;
       while (yDiff > Math.PI) yDiff -= Math.PI * 2;
@@ -573,19 +719,21 @@ export class PaperPlaneTour {
 
   _arrive(playerState) {
     this.state = 'arrived';
-    // Settle cleanly at the exact viewing spot & frame the exhibit directly
+    // Settle cleanly at the pulled-back, laterally-offset showcase viewing spot & frame whole exhibit
     if (this.targetExhibit) {
-      playerState.pos.x = this.targetExhibit.viewPos.x;
-      playerState.pos.z = this.targetExhibit.viewPos.z;
+      const spot = this.arrivalSpot || this._computeShowcaseSpot(this.targetExhibit);
+      playerState.pos.x = spot.x;
+      playerState.pos.y = spot.eyeY || ARRIVAL_EYE_Y;
+      playerState.pos.z = spot.z;
       resolveCollision(playerState.pos, PLAYER_RADIUS, this.colliders);
 
       const view = this._getExhibitViewingAngles(playerState.pos, this.targetExhibit);
       playerState.yaw = view.yaw;
       playerState.pitch = view.pitch;
 
-      const parked = this._getParkedPlanePos(this.targetExhibit, 0);
+      const parked = this._getParkedPlanePos(this.targetExhibit, 0, spot);
       this.planePos.copy(parked);
-      this.planeScale = 0.34;
+      this.planeScale = 0.32;
       this.planeGroup.scale.setScalar(this.planeScale);
       this.planeGroup.position.copy(this.planePos);
     }
