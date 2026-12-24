@@ -1,12 +1,14 @@
 import * as THREE from '../vendor/three.module.min.js';
 import {
   makeWoodFloorTexture,
+  makeWoodRoughnessMap,
   makeStoneTileTexture,
   makeWallPlasterTexture,
   makeRedCarpetTexture,
   makeElevatorDoorTexture,
   makeSignTexture,
-  makeContactShadowTexture
+  makeContactShadowTexture,
+  makeSpotlightPoolTexture
 } from './textures.js';
 
 export function buildArchitecture(scene) {
@@ -17,6 +19,7 @@ export function buildArchitecture(scene) {
   const interactableDoors = [];
 
   const woodTex = makeWoodFloorTexture('#d8ae7a', '#ca9b64', '#b6844f');
+  const woodRoughMap = makeWoodRoughnessMap();
   const dragonWoodTex = makeWoodFloorTexture('#ceb18d', '#bfa07a', '#a88761');
   const lobbyTileTex = makeStoneTileTexture('#efe9dc', '#e5decb', '#cfc6b1');
   const greenhouseTileTex = makeStoneTileTexture('#e8efe6', '#dce8db', '#c0d1bf');
@@ -24,22 +27,53 @@ export function buildArchitecture(scene) {
   const carpetTex = makeRedCarpetTexture();
   const liftDoorTex = makeElevatorDoorTexture();
   const shadowTex = makeContactShadowTexture();
+  const spotPoolTex = makeSpotlightPoolTexture();
 
-  const wallMat = new THREE.MeshLambertMaterial({ map: plasterTex });
-  const greenTrimMat = new THREE.MeshLambertMaterial({ color: 0x2b6b53 });
-  const darkGreenMat = new THREE.MeshLambertMaterial({ color: 0x1e4f3d });
-  const oakMat = new THREE.MeshLambertMaterial({ color: 0x8f5b34 });
-  const lightOakMat = new THREE.MeshLambertMaterial({ color: 0xb57b4a });
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9b25f, metalness: 0.55, roughness: 0.35 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: plasterTex, roughness: 0.9, metalness: 0.02 });
+  const greenTrimMat = new THREE.MeshStandardMaterial({ color: 0x2b6b53, roughness: 0.52, metalness: 0.06 });
+  const darkGreenMat = new THREE.MeshStandardMaterial({ color: 0x1e4f3d, roughness: 0.48, metalness: 0.08 });
+  const oakMat = new THREE.MeshStandardMaterial({ color: 0x8f5b34, roughness: 0.46, metalness: 0.06 });
+  const lightOakMat = new THREE.MeshStandardMaterial({ color: 0xb57b4a, roughness: 0.48, metalness: 0.05 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9b25f, metalness: 0.62, roughness: 0.28 });
   const ceilMat = new THREE.MeshLambertMaterial({ color: 0xfbf8f0 });
   const skylightMat = new THREE.MeshBasicMaterial({ color: 0xfffdf2 });
-  const glassRoofMat = new THREE.MeshLambertMaterial({
+  const glassRoofMat = new THREE.MeshPhysicalMaterial({
     color: 0xdff5f7,
     transparent: true,
-    opacity: 0.52
+    opacity: 0.46,
+    roughness: 0.08,
+    metalness: 0.05,
+    reflectivity: 0.7
   });
-  const oceanBandMat = new THREE.MeshLambertMaterial({ color: 0x2d7f93 });
-  const leafBandMat = new THREE.MeshLambertMaterial({ color: 0x4b8f5a });
+  const oceanBandMat = new THREE.MeshStandardMaterial({ color: 0x2d7f93, roughness: 0.58 });
+  const leafBandMat = new THREE.MeshStandardMaterial({ color: 0x4b8f5a, roughness: 0.6 });
+
+  const polishedWoodMat = new THREE.MeshStandardMaterial({
+    map: woodTex,
+    roughnessMap: woodRoughMap,
+    bumpMap: woodRoughMap,
+    bumpScale: 0.012,
+    roughness: 0.52,
+    metalness: 0.08
+  });
+  const dragonPolishedWoodMat = new THREE.MeshStandardMaterial({
+    map: dragonWoodTex,
+    roughnessMap: woodRoughMap,
+    bumpMap: woodRoughMap,
+    bumpScale: 0.014,
+    roughness: 0.54,
+    metalness: 0.08
+  });
+  const lobbyTileMat = new THREE.MeshStandardMaterial({
+    map: lobbyTileTex,
+    roughness: 0.42,
+    metalness: 0.06
+  });
+  const greenhouseTileMat = new THREE.MeshStandardMaterial({
+    map: greenhouseTileTex,
+    roughness: 0.5,
+    metalness: 0.04
+  });
 
   function addBoxCollider(cx, cz, sx, sz, tag = 'wall') {
     colliders.push({
@@ -57,6 +91,7 @@ export function buildArchitecture(scene) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(cx, 0, cz);
+    mesh.receiveShadow = true;
     mesh.userData.isFloor = true;
     scene.add(mesh);
     floorMeshes.push(mesh);
@@ -67,6 +102,7 @@ export function buildArchitecture(scene) {
     const g = new THREE.Group();
     const wall = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
     wall.position.set(cx, sy / 2, cz);
+    wall.receiveShadow = true;
     g.add(wall);
 
     if (trim) {
@@ -239,7 +275,7 @@ export function buildArchitecture(scene) {
   // 1. SIXTH FLOOR LIFT LOBBY (x: -6..6, z: 10..19, H: 4.8)
   // =========================================================================
   const lobbyH = 4.8;
-  addFloor(0, 14.5, 12.2, 9.2, new THREE.MeshLambertMaterial({ map: lobbyTileTex }));
+  addFloor(0, 14.5, 12.2, 9.2, lobbyTileMat);
   addCeiling(0, 14.5, 12.2, 9.2, lobbyH);
   addSkylightPanel(0, 14.5, 4.4, 3.4, lobbyH);
 
@@ -467,7 +503,7 @@ export function buildArchitecture(scene) {
   // 2. CENTRAL SCIENCE HALL (x: -12..12, z: -14..10, H: 6.8)
   // =========================================================================
   const centralH = 6.8;
-  addFloor(0, -2, 24.4, 24.4, new THREE.MeshLambertMaterial({ map: woodTex }));
+  addFloor(0, -2, 24.4, 24.4, polishedWoodMat);
   addCeiling(0, -2, 24.4, 24.4, centralH);
 
   // Central vaulted skylight grid
@@ -594,7 +630,7 @@ export function buildArchitecture(scene) {
   // 3. DRAGON SKELETON HALL (x: -14..14, z: -32..-14, H: 6.4)
   // =========================================================================
   const dragonH = 6.4;
-  addFloor(0, -23.0, 28.4, 18.4, new THREE.MeshLambertMaterial({ map: dragonWoodTex }));
+  addFloor(0, -23.0, 28.4, 18.4, dragonPolishedWoodMat);
   addCeiling(0, -23.0, 28.4, 18.4, dragonH);
   addSkylightPanel(0, -23.0, 14.0, 5.0, dragonH);
 
@@ -634,7 +670,7 @@ export function buildArchitecture(scene) {
   // 4. ANIMAL ECOLOGY HALL (x: -30..-12, z: -12..10, H: 5.8)
   // =========================================================================
   const animalH = 5.8;
-  addFloor(-21.0, -1.0, 18.4, 22.4, new THREE.MeshLambertMaterial({ map: woodTex }));
+  addFloor(-21.0, -1.0, 18.4, 22.4, polishedWoodMat);
   addCeiling(-21.0, -1.0, 18.4, 22.4, animalH);
   addSkylightPanel(-21.0, -1.0, 7.0, 10.0, animalH);
 
@@ -665,7 +701,7 @@ export function buildArchitecture(scene) {
   // 5. BOTANICAL GREENHOUSE HALL (x: 12..30, z: -12..10, H: 6.0)
   // =========================================================================
   const botH = 6.0;
-  addFloor(21.0, -1.0, 18.4, 22.4, new THREE.MeshLambertMaterial({ map: greenhouseTileTex }));
+  addFloor(21.0, -1.0, 18.4, 22.4, greenhouseTileMat);
   // Translucent sunlit glass greenhouse ceiling!
   addCeiling(21.0, -1.0, 18.4, 22.4, botH, glassRoofMat);
 
@@ -728,6 +764,7 @@ export function buildArchitecture(scene) {
     stationSignMeshes,
     woodenDoorState,
     interactableDoors,
-    shadowTex
+    shadowTex,
+    spotPoolTex
   };
 }

@@ -286,16 +286,10 @@ export class PaperPlaneTour {
   }
 
   _computeShowcaseSpot(ex) {
-    // Closed-loop render-level showcase camera solver using the REAL exhibit Box3,
-    // REAL sign-board Box3, and REAL PerspectiveCamera projection matrix.
-    const fx = ex.viewPos.x - ex.pos.x;
-    const fz = ex.viewPos.z - ex.pos.z;
-    const fLen = Math.hypot(fx, fz) || 1;
-    const dirX = fx / fLen;
-    const dirZ = fz / fLen;
-    const rightX = -dirZ;
-    const rightZ = dirX;
-
+    // Closed-loop render-level showcase camera solver using:
+    //  1. Per-exhibit designated showcaseDir (front-side 3/4 diagonal for skeletons/long exhibits)
+    //  2. Real exhibit Box3 + real sign-board Box3 projected via real PerspectiveCamera
+    //  3. Strict ZERO 2D NDC overlap (<= 0.02 NDC) between board and exhibit boxes
     const exRoomId = getRoomForPoint(ex.pos.x, ex.pos.z).id;
     const exBox =
       this.exhibitBoxes.get(ex.id) ||
@@ -307,6 +301,21 @@ export class PaperPlaneTour {
     const exCenter = exBox.getCenter(new THREE.Vector3());
     const exSize = exBox.getSize(new THREE.Vector3());
 
+    // Normalize exhibit's anatomical front axis & designated showcase direction
+    const rawFrontX = ex.frontDir ? ex.frontDir.x : ex.viewPos.x - ex.pos.x;
+    const rawFrontZ = ex.frontDir ? ex.frontDir.z : ex.viewPos.z - ex.pos.z;
+    const frontLen = Math.hypot(rawFrontX, rawFrontZ) || 1;
+    const frontX = rawFrontX / frontLen;
+    const frontZ = rawFrontZ / frontLen;
+
+    const rawShowX = ex.showcaseDir ? ex.showcaseDir.x : rawFrontX;
+    const rawShowZ = ex.showcaseDir ? ex.showcaseDir.z : rawFrontZ;
+    const showLen = Math.hypot(rawShowX, rawShowZ) || 1;
+    const showX = rawShowX / showLen;
+    const showZ = rawShowZ / showLen;
+    const showRightX = -showZ;
+    const showRightZ = showX;
+
     const fovDeg = this.camera ? this.camera.fov : 62;
     const aspect = this.camera ? this.camera.aspect : 1280 / 800;
     const fovRad = THREE.MathUtils.degToRad(fovDeg);
@@ -314,46 +323,45 @@ export class PaperPlaneTour {
     testCam.rotation.order = 'YXZ';
 
     const minFitDist = Math.max(
-      3.0,
-      (exSize.y * 0.58) / Math.tan(fovRad / 2) + Math.max(exSize.x, exSize.z) * 0.45
+      3.2,
+      (exSize.y * 0.58) / Math.tan(fovRad / 2) + Math.max(exSize.x, exSize.z) * 0.48
     );
-    const maxDist = Math.max(minFitDist + 3.0, ex.id === 'brachiosaurus' ? 8.2 : 6.8);
+    const maxDist = Math.max(minFitDist + 3.2, ex.id === 'brachiosaurus' ? 11.4 : 7.4);
 
-    // Sample front-hemisphere viewing angles (from straight front out to ±88° side-front)
-    // so the lectern board moves clearly off to the side rather than sitting in front of the exhibit.
-    const frontAnglesDeg = bdBox
-      ? [-30, 30, -45, 45, -58, 58, -68, 68, -78, 78, -86, 86, 0]
-      : [0, -15, 15, -28, 28];
-
-    // Gentle Rule-of-Thirds yaw pan offsets (degrees) so the exhibit stays near centre
-    // while the sign board lands strictly outside the central 50% (|x| > 0.52) with minimal overlap.
-    const panAnglesDeg = bdBox
-      ? [0, 6, -6, 11, -11, 15, -15, 19, -19, 23, -23, 27, -27]
-      : [0];
+    // Search cone centred on ex.showcaseDir first (tightest deviation preferred)
+    const coneOffsetsDeg = [0, -5, 5, -10, 10, -15, 15, -20, 20, -25, 25];
+    const panAnglesDeg = [0, 3, -3, 6, -6, 10, -10];
 
     let best = null;
     let bestScore = -Infinity;
 
-    for (const angDeg of frontAnglesDeg) {
-      const angRad = THREE.MathUtils.degToRad(angDeg);
-      const cosA = Math.cos(angRad);
-      const sinA = Math.sin(angRad);
-      const ux = dirX * cosA + rightX * sinA;
-      const uz = dirZ * cosA + rightZ * sinA;
+    for (const offDeg of coneOffsetsDeg) {
+      const offRad = THREE.MathUtils.degToRad(offDeg);
+      const cosO = Math.cos(offRad);
+      const sinO = Math.sin(offRad);
+      const ux = showX * cosO + showRightX * sinO;
+      const uz = showZ * cosO + showRightZ * sinO;
 
-      for (let d = maxDist; d >= minFitDist; d -= 0.35) {
+      // Angle relative to anatomical front axis: never behind (>75°), and for skeletons/long
+      // exhibits never head-on (<20°; target 30–55° front-side 3/4 profile).
+      const frontDot = THREE.MathUtils.clamp(ux * frontX + uz * frontZ, -1, 1);
+      const angleFromFrontDeg = (Math.acos(frontDot) * 180) / Math.PI;
+      if (angleFromFrontDeg > 75) continue;
+      if (ex.isLongProfile && angleFromFrontDeg < 20) continue;
+
+      for (let d = maxDist; d >= minFitDist; d -= 0.3) {
         const cx = exCenter.x + ux * d;
         const cz = exCenter.z + uz * d;
         if (getRoomForPoint(cx, cz).id !== exRoomId) continue;
         if (!this._isSpotClear(cx, cz, PLAYER_RADIUS + 0.12)) continue;
         if (!this._isSightlineClear(cx, cz, ex)) continue;
 
-        const openBonus = this._isSpotClear(cx, cz, 1.5) ? 10.0 : 0.0;
+        const openBonus = this._isSpotClear(cx, cz, 1.4) ? 10.0 : 0.0;
         const edx = exCenter.x - cx;
         const edz = exCenter.z - cz;
         const hDist = Math.hypot(edx, edz) || 1;
         const baseYaw = Math.atan2(-edx, -edz);
-        const targetY = exCenter.y + Math.min(0.28, exSize.y * 0.08);
+        const targetY = exCenter.y + Math.min(0.24, exSize.y * 0.06);
         const basePitch = THREE.MathUtils.clamp(Math.atan2(targetY - ARRIVAL_EYE_Y, hDist), -0.45, 0.35);
 
         for (const panDeg of panAnglesDeg) {
@@ -367,7 +375,7 @@ export class PaperPlaneTour {
 
           const exProj = projectBoxToNDC(exBox, testCam);
           if (!exProj.allInFront) continue;
-          // Hard constraint: ALL 8 exhibit bbox corners within [-0.88, 0.88] NDC
+          // Hard constraint: ALL 8 exhibit bbox corners within [-0.88, 0.88] NDC (margin inside ±0.90)
           if (
             exProj.minX < -0.88 ||
             exProj.maxX > 0.88 ||
@@ -378,54 +386,37 @@ export class PaperPlaneTour {
           }
 
           let bdProj = null;
-          let boardBonus = 0;
+          let overlapNDC = 0;
           if (bdBox) {
             bdProj = projectBoxToNDC(bdBox, testCam);
-            const outsideCentralHalf =
-              !bdProj.centerInFront ||
-              Math.abs(bdProj.centerX) > 0.53 ||
-              bdProj.maxY < -0.56;
-            if (!outsideCentralHalf) continue;
-
-            // Compute actual 2D NDC overlap between board bbox and exhibit bbox!
-            const overlapX = bdProj.centerInFront
-              ? Math.max(0, Math.min(bdProj.maxX, exProj.maxX) - Math.max(bdProj.minX, exProj.minX))
-              : 0;
-            const overlapY = bdProj.centerInFront
-              ? Math.max(0, Math.min(bdProj.maxY, exProj.maxY) - Math.max(bdProj.minY, exProj.minY))
-              : 0;
-            const overlapFrac = overlapX > 0 && overlapY > 0
-              ? overlapX / Math.max(0.05, exProj.maxX - exProj.minX)
-              : 0;
-
-            // Reject any view where the board covers the exhibit's visual centre
-            if (
-              bdProj.centerInFront &&
-              bdProj.maxY >= -0.56 &&
-              bdProj.minX < exProj.centerX + 0.05 &&
-              bdProj.maxX > exProj.centerX - 0.05
-            ) {
-              continue;
+            if (bdProj.allInFront || bdProj.centerInFront) {
+              const ox = Math.max(0, Math.min(exProj.maxX, bdProj.maxX) - Math.max(exProj.minX, bdProj.minX));
+              const oy = Math.max(0, Math.min(exProj.maxY, bdProj.maxY) - Math.max(exProj.minY, bdProj.minY));
+              overlapNDC = Math.min(ox, oy);
+              // Strict ZERO OVERLAP constraint (at most 0.02 NDC margin overlap!)
+              if (overlapNDC > 0.02) continue;
             }
-
-            // Strongly reward ZERO (or minimal) 2D NDC overlap between sign board and exhibit!
-            if (overlapFrac === 0) boardBonus += 32.0;
-            else boardBonus -= overlapFrac * 120.0;
-
-            // Prefer the board sitting neatly near the side edge of the frame (visible, not clipped)
-            if (bdProj.centerInFront && Math.abs(bdProj.centerX) <= 0.96) boardBonus += 6.0;
           }
 
           const exHeightNDC = exProj.maxY - exProj.minY;
-          const exWidthNDC = exProj.maxX - exProj.minX;
-          // Prefer exhibit prominently framed (~55-80% of screen height) and nicely centred
-          const sizeScore = 32.0 - Math.abs(exHeightNDC - 0.68) * 35.0;
-          const centerScore = 22.0 - Math.abs(exProj.centerX) * 45.0;
-          const hudClearBonus = exProj.maxY <= 0.62 ? 8.0 : 0.0;
-          const anglePenalty = Math.abs(angDeg) * 0.18 + Math.abs(panDeg) * 0.45;
-          const distBonus = Math.min(hDist, 7.5) * 1.2;
+          const sizeScore = 30.0 - Math.abs(exHeightNDC - 0.65) * 32.0;
+          const centerScore = 24.0 - Math.abs(exProj.centerX) * 45.0;
+          const hudClearBonus = exProj.maxY <= 0.64 ? 8.0 : 0.0;
+          const zeroOverlapBonus = overlapNDC === 0 ? 18.0 : 0.0;
+          const dirScore = 26.0 - Math.abs(offDeg) * 1.1 - Math.abs(panDeg) * 0.9;
+          // For long profiles, extra bonus inside the 30–55° sweet spot
+          const profileBonus =
+            ex.isLongProfile && angleFromFrontDeg >= 30 && angleFromFrontDeg <= 55 ? 12.0 : 0.0;
 
-          const score = openBonus + boardBonus + sizeScore + centerScore + hudClearBonus + distBonus - anglePenalty;
+          const score =
+            openBonus +
+            zeroOverlapBonus +
+            sizeScore +
+            centerScore +
+            hudClearBonus +
+            dirScore +
+            profileBonus;
+
           if (score > bestScore) {
             bestScore = score;
             best = {
@@ -435,10 +426,10 @@ export class PaperPlaneTour {
               yaw,
               pitch,
               dist: hDist,
+              angleFromFrontDeg,
+              overlapNDC,
               exProj,
-              bdProj,
-              exWidthNDC,
-              exHeightNDC
+              bdProj
             };
           }
         }
@@ -447,10 +438,18 @@ export class PaperPlaneTour {
 
     if (best) return best;
 
-    // Fallback (should not trigger in normal halls): compute direct angles from viewPos
     const fallbackPos = new THREE.Vector3(ex.viewPos.x, ARRIVAL_EYE_Y, ex.viewPos.z);
     const view = this._getExhibitViewingAngles(fallbackPos, ex);
-    return { x: ex.viewPos.x, z: ex.viewPos.z, eyeY: ARRIVAL_EYE_Y, yaw: view.yaw, pitch: view.pitch, dist: fLen };
+    return {
+      x: ex.viewPos.x,
+      z: ex.viewPos.z,
+      eyeY: ARRIVAL_EYE_Y,
+      yaw: view.yaw,
+      pitch: view.pitch,
+      dist: Math.hypot(ex.viewPos.x - ex.pos.x, ex.viewPos.z - ex.pos.z),
+      angleFromFrontDeg: 0,
+      overlapNDC: 0
+    };
   }
 
   _getExhibitViewingAngles(fromPos, ex) {

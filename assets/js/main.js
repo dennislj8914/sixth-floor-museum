@@ -119,33 +119,71 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.06;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xefe8d8);
-scene.fog = new THREE.Fog(0xefe8d8, 28, 56);
+scene.fog = new THREE.Fog(0xefe8d8, 30, 60);
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.08, 90);
 camera.rotation.order = 'YXZ';
 
-// Soft storybook museum daylight
-const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0xcab99b, 1.05);
+// Soft storybook museum daylight + soft shadows
+const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0xbfa987, 0.88);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff5e0, 0.88);
-sunLight.position.set(14, 24, 12);
+const sunLight = new THREE.DirectionalLight(0xfff4dd, 0.92);
+sunLight.position.set(16, 26, 14);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 1024;
+sunLight.shadow.mapSize.height = 1024;
+sunLight.shadow.camera.near = 4;
+sunLight.shadow.camera.far = 70;
+sunLight.shadow.camera.left = -32;
+sunLight.shadow.camera.right = 32;
+sunLight.shadow.camera.top = 24;
+sunLight.shadow.camera.bottom = -34;
+sunLight.shadow.bias = -0.0006;
+sunLight.shadow.radius = 2.5;
 scene.add(sunLight);
 
-const fillLight = new THREE.DirectionalLight(0xdff2ff, 0.35);
+const fillLight = new THREE.DirectionalLight(0xdff2ff, 0.34);
 fillLight.position.set(-16, 12, -14);
 scene.add(fillLight);
 
-// Subtle warm accent lights in each wing
+// Dedicated warm museum SpotLight casting soft shadows on the Central Brachiosaurus centerpiece
+const heroSpot = new THREE.SpotLight(0xffe8be, 2.2, 18, Math.PI / 4.2, 0.55, 1.2);
+heroSpot.position.set(1.8, 6.4, 1.5);
+heroSpot.target.position.set(0, 1.6, -2.0);
+heroSpot.castShadow = true;
+heroSpot.shadow.mapSize.width = 512;
+heroSpot.shadow.mapSize.height = 512;
+heroSpot.shadow.bias = -0.0005;
+scene.add(heroSpot, heroSpot.target);
+
+// Warm gallery exhibit spotlights (non-shadow-casting for smooth FPS) + hall ambient fill
+const gallerySpots = [
+  [-8.2, 5.9, -25.8, 0xffe4b8, 1.8, 12], // Triceratops
+  [0, 5.9, -28.6, 0xffe6bd, 1.6, 11],    // Ammonite
+  [8.2, 5.9, -25.8, 0xffe4b8, 1.7, 12],  // Ichthyosaur
+  [-25.4, 5.3, -1.2, 0xd9f7ff, 1.8, 12], // Loggerhead Sea Turtle aquarium
+  [25.4, 5.5, -1.0, 0xfff0cc, 1.8, 12]   // Hibiscus Flower showcase
+];
+for (const [sx, sy, sz, col, inten, dist] of gallerySpots) {
+  const sp = new THREE.SpotLight(col, inten, dist, Math.PI / 4.5, 0.6, 1.2);
+  sp.position.set(sx, sy, sz + 0.8);
+  sp.target.position.set(sx, 1.2, sz);
+  scene.add(sp, sp.target);
+}
+
+// Subtle warm ambient lights in each wing
 const wingLights = [
-  [0, 5.4, -2, 0xfff3d6, 0.65, 22],      // Central Hall Brachiosaurus
-  [0, 5.2, -23, 0xffebd2, 0.6, 22],      // Dragon Skeleton Hall
-  [-21, 4.8, -1, 0xe0f5ff, 0.55, 22],    // Animal Ecology Hall
-  [21, 5.0, -1, 0xf2ffe8, 0.65, 24],     // Botanical Greenhouse Hall
+  [0, 5.4, -2, 0xfff3d6, 0.55, 22],      // Central Hall
+  [0, 5.2, -23, 0xffebd2, 0.55, 24],     // Dragon Skeleton Hall
+  [-21, 4.8, -1, 0xe0f5ff, 0.55, 24],    // Animal Ecology Hall
+  [21, 5.0, -1, 0xf2ffe8, 0.65, 26],     // Botanical Greenhouse Hall
   [0, 4.1, 14.5, 0xfff1d6, 0.5, 14]      // 6F Lift Lobby
 ];
 for (const [lx, ly, lz, col, inten, dist] of wingLights) {
@@ -161,7 +199,7 @@ setLoadingProgress(48, '正在建造升降機大堂、中央大堂與三個展�
 const arch = buildArchitecture(scene);
 
 setLoadingProgress(76, '正在擺放恐龍骨架、科學站 S1–S5 與探索點 X1–X8…');
-const exhibitSystem = buildExhibits(scene, arch.colliders, arch.shadowTex);
+const exhibitSystem = buildExhibits(scene, arch.colliders, arch.shadowTex, arch.spotPoolTex);
 
 loadProgress();
 for (const id of progress.collected) {
