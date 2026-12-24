@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>大埔舊墟公立學校 · 六樓童話科學館 3D 虛擬展館</title>
+  <link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+<body>
+  <canvas id="viewport" aria-label="六樓童話科學館 3D 場景"></canvas>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div class="loading-emblem">6F</div>
+      <div class="loading-school">大埔舊墟公立學校</div>
+      <h1 class="loading-title">六樓童話科學館</h1>
+      <p class="loading-sub">3D 虛擬科學展館 · 繁體中文（香港）</p>
+      <div class="progress-track">
+        <div id="loading-fill" class="progress-fill"></div>
+      </div>
+      <div id="loading-status" class="loading-status">正在佈置六樓升降機大堂與中央展館…</div>
+      <div class="loading-hints">
+        <div><strong>移動：</strong>WASD／方向鍵／點擊地面</div>
+        <div><strong>環視：</strong>滑鼠拖曳／Q、E 轉向</div>
+        <div><strong>加速／暫停：</strong>Shift 加速 · Esc 暫停</div>
+        <div><strong>主題導賞：</strong>按右上「紙燕導覽」自動帶路</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <!-- Top-left School + Museum Name -->
+    <header class="hud-brand" aria-label="展館名稱">
+      <div class="hud-school">大埔舊墟公立學校</div>
+      <div class="hud-museum">六樓童話科學館</div>
+    </header>
+
+    <!-- Top-right Action Buttons -->
+    <nav class="hud-actions" aria-label="展館功能掣">
+      <button id="btn-tours" class="hud-btn accent" type="button" title="參觀模式 → 主題導賞">紙燕導覽</button>
+      <button id="btn-compendium" class="hud-btn" type="button">
+        圖鑑 <span id="badge-compendium" class="hud-badge">0/21</span>
+      </button>
+      <button id="btn-notebook" class="hud-btn" type="button">
+        手記 <span id="badge-notebook" class="hud-badge">0/13</span>
+      </button>
+      <button id="btn-pause" class="hud-btn" type="button">暫停</button>
+    </nav>
+
+    <!-- Paper-Plane Guided Tour Card -->
+    <section id="tour-card" class="hidden" aria-label="紙燕導覽進度卡">
+      <div class="tour-card-top">
+        <span id="tour-step-pill" class="tour-step-pill">導賞 1/3</span>
+        <span id="tour-route-name" class="tour-route-name">01 化石大探險</span>
+        <button id="btn-tour-stop" class="tour-stop-btn" type="button">停止導覽</button>
+      </div>
+      <div class="tour-target-row">
+        <div id="tour-target-name" class="tour-target-name">目標：三角龍骨架</div>
+        <div id="tour-distance" class="tour-distance">距離：0.0 米</div>
+      </div>
+      <div id="tour-fly-hint" class="tour-hint">白色摺紙燕正在前方帶路 · 拖曳或自行移動將停止導覽</div>
+      <div id="tour-arrival-box" class="tour-arrival-box hidden">
+        <div id="tour-narration" class="tour-narration"></div>
+        <div class="tour-arrival-actions">
+          <button id="btn-tour-observe" class="btn btn-outline btn-sm" type="button">打開觀察面板</button>
+          <button id="btn-tour-next" class="btn btn-primary btn-sm" type="button">下一站 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Nearby Exhibit Floating Prompt -->
+    <div id="nearby-prompt" class="hidden">
+      <button id="btn-nearby-observe" class="nearby-btn" type="button">觀察展品</button>
+      <div id="nearby-mission" class="nearby-mission hidden"></div>
+    </div>
+
+    <!-- Mobile Virtual Joystick (bottom-left) -->
+    <div id="joystick-zone" aria-label="虛擬方向搖桿">
+      <div id="joystick-knob"></div>
+    </div>
+
+    <!-- Bottom-right Location Label -->
+    <div class="hud-location" aria-label="目前位置">
+      <span class="loc-dot"></span>
+      <span id="location-label">六樓升降機大堂</span>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Exhibit Observation Panel Modal -->
+  <div id="modal-observe" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="obs-title">
+    <div class="modal-panel narrow">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div id="obs-kicker" class="modal-kicker">展品觀察</div>
+          <h2 id="obs-title" class="modal-title">展品名稱</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="modal-observe" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <p id="obs-desc" class="obs-desc"></p>
+        <div id="obs-mission-box" class="obs-box mission hidden">
+          <div class="obs-box-title">小任務提示</div>
+          <div id="obs-mission-text"></div>
+        </div>
+        <div id="obs-fact-box" class="obs-box hidden">
+          <div class="obs-box-title">科學小知識</div>
+          <div id="obs-fact-text"></div>
+        </div>
+        <div id="obs-tags" class="tag-row"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-obs-collect" class="btn btn-gold" type="button">收藏到手記</button>
+        <button id="btn-obs-back" class="btn btn-outline" type="button">返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compendium (圖鑑) Modal -->
+  <div id="modal-compendium" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="comp-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-kicker">六樓童話科學館 · 館藏清單</div>
+          <h2 id="comp-title" class="modal-title">科學館圖鑑</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="modal-compendium" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="progress-summary">
+          <span>館藏收集進度</span>
+          <span id="comp-progress-text">已收藏 0 / 21 項</span>
+        </div>
+        <div id="comp-tabs" class="filter-tabs">
+          <button class="filter-tab active" type="button" data-filter="all">全部展品</button>
+          <button class="filter-tab" type="button" data-filter="科學站">科學站 S1–S5</button>
+          <button class="filter-tab" type="button" data-filter="探索點">探索點 X1–X8</button>
+          <button class="filter-tab" type="button" data-filter="化石與標本">化石與標本</button>
+        </div>
+        <div id="comp-grid" class="card-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" type="button" data-close="modal-compendium">返回展館</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notebook (手記) Modal -->
+  <div id="modal-notebook" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="note-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-kicker">大埔舊墟公立學校 · 參觀學習記錄</div>
+          <h2 id="note-title" class="modal-title">科學探索手記</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="modal-notebook" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="progress-summary">
+          <span id="note-summary-left">科學站 0/5 · 探索點 0/8</span>
+          <span id="note-summary-right">總進度 0 / 13</span>
+        </div>
+        <h3 class="section-heading">五大科學站（S1–S5）</h3>
+        <div id="note-stations-grid" class="card-grid"></div>
+        <h3 class="section-heading">八項探索任務（X1–X8）</h3>
+        <div id="note-explorations-grid" class="card-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" type="button" data-close="modal-notebook">返回展館</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paper-Plane Guided Tours Modal -->
+  <div id="modal-tours" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tours-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-kicker">參觀模式 → 主題導賞</div>
+          <h2 id="tours-title" class="modal-title">紙燕導覽路線</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="modal-tours" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13.5px; color:var(--ink-muted); margin-bottom:13px; line-height:1.6;">
+          選擇一條主題路線並按「紙燕帶路」，白色摺紙燕會在前方飛行帶你前往 3 個精選展品站點。途中隨時拖曳畫面或自行移動即可停止導覽。
+        </p>
+        <div id="tours-list" class="tour-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" type="button" data-close="modal-tours">返回展館</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tour Completion Congratulations Modal -->
+  <div id="modal-congrats" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="congrats-title">
+    <div class="modal-panel narrow">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-kicker">紙燕導覽完成</div>
+          <h2 id="congrats-title" class="modal-title">恭喜完成主題導賞！</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="modal-congrats" aria-label="關閉">×</button>
+      </div>
+      <div class="congrats-body">
+        <div class="congrats-icon">🕊️🎉</div>
+        <p id="congrats-msg" class="congrats-msg"></p>
+        <p id="congrats-sub" class="congrats-sub"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-congrats-more" class="btn btn-gold" type="button">選擇其他路線</button>
+        <button class="btn btn-primary" type="button" data-close="modal-congrats">繼續自由參觀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Menu (Esc) -->
+  <div id="modal-pause" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="modal-panel narrow">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-kicker">大埔舊墟公立學校 · 六樓童話科學館</div>
+          <h2 id="pause-title" class="modal-title">暫停選單</h2>
+        </div>
+        <button class="modal-close" type="button" data-close="modal-pause" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="pause-btn-stack">
+          <button id="btn-pause-resume" class="btn btn-primary" type="button">繼續參觀</button>
+          <button id="btn-pause-restart" class="btn btn-outline" type="button">重新開始（返回 6F 升降機大堂）</button>
+          <button id="btn-pause-fullscreen" class="btn btn-outline" type="button">切換全螢幕</button>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <span>鏡頭靈敏度</span>
+            <span id="val-sensitivity">1.0×</span>
+          </div>
+          <input id="range-sensitivity" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <span>移動速度</span>
+            <span id="val-speed">1.0×</span>
+          </div>
+          <input id="range-speed" type="range" min="0.6" max="1.8" step="0.1" value="1.0" />
+        </div>
+
+        <div class="controls-help">
+          <strong>操作說明：</strong><br />
+          • <strong>WASD ／ 方向鍵</strong>：前後左右移動，<strong>Shift</strong> 加速<br />
+          • <strong>Q ／ E</strong> 或 <strong>滑鼠拖曳</strong>：左右環視與抬頭低頭<br />
+          • <strong>點擊地面</strong>：自動走到指定位置；<strong>點擊展品</strong>：前往並觀察<br />
+          • <strong>手機／平板</strong>：左下虛擬搖桿移動，拖曳畫面環視<br />
+          • <strong>Esc</strong>：隨時開啟或關閉此暫停選單
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./assets/js/main.js"></script>
+</body>
+</html>
