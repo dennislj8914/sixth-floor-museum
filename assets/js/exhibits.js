@@ -42,6 +42,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   const boardPositions = new Map();
   const exhibitBoxes = new Map();
   const coreBoxes = new Map();
+  const coreMeshes = new Map();
   const boardBoxes = new Map();
 
   // =========================================================================
@@ -128,7 +129,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     metalness: 0.08
   });
 
-  // Sea Life & Aquarium Materials (anatomical 1024px NOAA carapace mosaic + warm loggerhead keratin plates)
+  // Sea Life & Aquarium Materials (anatomical 1024px NOAA carapace mosaic + warmer central vertebrals vs darker costals)
   const turtleSeamBaseMat = new THREE.MeshStandardMaterial({
     map: carapaceMosaicTex.map,
     bumpMap: carapaceMosaicTex.bumpMap,
@@ -136,23 +137,30 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     roughness: 0.52,
     metalness: 0.05
   });
+  const turtleVertebralMat = new THREE.MeshStandardMaterial({
+    color: 0xedb45c,
+    bumpMap: turtleScuteTex.bumpMap,
+    bumpScale: 0.042,
+    roughness: 0.48,
+    metalness: 0.06
+  });
   const turtleScuteMats = [
     new THREE.MeshStandardMaterial({
-      color: 0xd47d38,
+      color: 0xb45824,
       bumpMap: turtleScuteTex.bumpMap,
       bumpScale: 0.042,
-      roughness: 0.5,
-      metalness: 0.06
-    }),
-    new THREE.MeshStandardMaterial({
-      color: 0xb85c24,
-      bumpMap: turtleScuteTex.bumpMap,
-      bumpScale: 0.042,
-      roughness: 0.54,
+      roughness: 0.52,
       metalness: 0.05
     }),
     new THREE.MeshStandardMaterial({
-      color: 0xc86c2e,
+      color: 0xa1491c,
+      bumpMap: turtleScuteTex.bumpMap,
+      bumpScale: 0.042,
+      roughness: 0.55,
+      metalness: 0.05
+    }),
+    new THREE.MeshStandardMaterial({
+      color: 0xbc602a,
       bumpMap: turtleScuteTex.bumpMap,
       bumpScale: 0.042,
       roughness: 0.52,
@@ -1453,7 +1461,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     const scuteTopGeo = new THREE.CylinderGeometry(0.068, 0.106, 0.036, 6);
     const upVec = new THREE.Vector3(0, 1, 0);
 
-    function placeDomeScute(xNorm, zNorm, scaleX, scaleZ, matIdx) {
+    function placeDomeScute(xNorm, zNorm, scaleX, scaleZ, mat) {
       const rho = Math.hypot(xNorm, zNorm);
       const phi = rho * Math.PI * 0.55;
       const dirX = rho > 1e-5 ? xNorm / rho : 0;
@@ -1471,14 +1479,14 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
 
       const darkRim = new THREE.Mesh(scuteRimGeo, socketDarkMat);
       darkRim.position.y = -0.002;
-      const plate = new THREE.Mesh(scuteTopGeo, turtleScuteMats[matIdx % 3]);
+      const plate = new THREE.Mesh(scuteTopGeo, mat);
       plate.position.y = 0.008;
       plate.castShadow = true;
       sg.add(darkRim, plate);
       turtle.add(sg);
     }
 
-    // 5 Central Vertebral Scutes (V1–V5) along the midline (matching texture vYs)
+    // 5 Central Vertebral Scutes (V1–V5) along the midline — tinted warmer/lighter so the 3 rows read at a glance!
     const vertebralSpecs = [
       { z: 0.655, sx: 0.92, sz: 0.88 },
       { z: 0.336, sx: 1.02, sz: 1.02 },
@@ -1488,10 +1496,10 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     ];
     for (let i = 0; i < vertebralSpecs.length; i++) {
       const v = vertebralSpecs[i];
-      placeDomeScute(0, v.z, v.sx, v.sz, i);
+      placeDomeScute(0, v.z, v.sx, v.sz, turtleVertebralMat);
     }
 
-    // 5 Pairs of Lateral Costal Scutes (C1–C5 Left & Right = 10 costals) extending down the dome sides!
+    // 5 Pairs of Lateral Costal Scutes (C1–C5 Left & Right = 10 costals) in deeper reddish-chestnut brown!
     const costalSpecs = [
       { z: 0.58, x: 0.41, sx: 0.88, sz: 0.82 },
       { z: 0.31, x: 0.52, sx: 1.04, sz: 0.96 },
@@ -1502,7 +1510,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     for (const side of [-1, 1]) {
       for (let i = 0; i < costalSpecs.length; i++) {
         const c = costalSpecs[i];
-        placeDomeScute(side * c.x, c.z, c.sx, c.sz, i + (side > 0 ? 1 : 2));
+        placeDomeScute(side * c.x, c.z, c.sx, c.sz, turtleScuteMats[(i + (side > 0 ? 0 : 1)) % 3]);
       }
     }
 
@@ -2480,6 +2488,8 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     const exBox = new THREE.Box3();
     const coreBox = new THREE.Box3();
     const bdBox = new THREE.Box3();
+    const cMeshes = [];
+    const fallbackMeshes = [];
     group.traverse((child) => {
       if (!child.isMesh || child.userData.isShadow) return;
       let isBoard = false;
@@ -2493,17 +2503,23 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
         cur = cur.parent;
       }
       if (isBeacon) return;
+      if (child.geometry && !child.geometry.boundingBox) child.geometry.computeBoundingBox();
       const meshBox = new THREE.Box3().setFromObject(child);
       if (isBoard) {
         bdBox.union(meshBox);
       } else {
         exBox.union(meshBox);
-        if (!isPedestal) coreBox.union(meshBox);
+        fallbackMeshes.push(child);
+        if (!isPedestal) {
+          coreBox.union(meshBox);
+          cMeshes.push(child);
+        }
       }
     });
     if (!exBox.isEmpty()) exhibitBoxes.set(ex.id, exBox);
     if (!coreBox.isEmpty()) coreBoxes.set(ex.id, coreBox);
     else if (!exBox.isEmpty()) coreBoxes.set(ex.id, exBox.clone());
+    coreMeshes.set(ex.id, cMeshes.length > 0 ? cMeshes : fallbackMeshes);
     if (!bdBox.isEmpty()) boardBoxes.set(ex.id, bdBox);
 
     colliders.push({
@@ -2533,6 +2549,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     boardPositions,
     exhibitBoxes,
     coreBoxes,
+    coreMeshes,
     boardBoxes,
     update,
     setExhibitCollectedVisual

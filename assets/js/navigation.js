@@ -203,6 +203,82 @@ function projectBoxToNDC(box, cam) {
   };
 }
 
+// Accurate per-mesh OBB projection (eliminates phantom empty-air corners from rotated world AABBs!)
+function projectMeshesToNDC(meshes, cam) {
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  let allInFront = true;
+  let count = 0;
+  const v = new THREE.Vector3();
+  const camSpace = new THREE.Vector3();
+  const instMat = new THREE.Matrix4();
+  const worldMat = new THREE.Matrix4();
+
+  for (let mIdx = 0; mIdx < meshes.length; mIdx++) {
+    const mesh = meshes[mIdx];
+    if (!mesh.visible || !mesh.geometry) continue;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const bb = mesh.geometry.boundingBox;
+    if (!bb || bb.isEmpty()) continue;
+
+    const xs = [bb.min.x, bb.max.x];
+    const ys = [bb.min.y, bb.max.y];
+    const zs = [bb.min.z, bb.max.z];
+
+    if (mesh.isInstancedMesh) {
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, instMat);
+        worldMat.multiplyMatrices(mesh.matrixWorld, instMat);
+        for (const x of xs) {
+          for (const y of ys) {
+            for (const z of zs) {
+              v.set(x, y, z).applyMatrix4(worldMat);
+              camSpace.copy(v).applyMatrix4(cam.matrixWorldInverse);
+              if (camSpace.z > -cam.near) allInFront = false;
+              v.project(cam);
+              if (v.x < minX) minX = v.x;
+              if (v.x > maxX) maxX = v.x;
+              if (v.y < minY) minY = v.y;
+              if (v.y > maxY) maxY = v.y;
+              if (v.z < minZ) minZ = v.z;
+              if (v.z > maxZ) maxZ = v.z;
+              count++;
+            }
+          }
+        }
+      }
+    } else {
+      for (const x of xs) {
+        for (const y of ys) {
+          for (const z of zs) {
+            v.set(x, y, z).applyMatrix4(mesh.matrixWorld);
+            camSpace.copy(v).applyMatrix4(cam.matrixWorldInverse);
+            if (camSpace.z > -cam.near) allInFront = false;
+            v.project(cam);
+            if (v.x < minX) minX = v.x;
+            if (v.x > maxX) maxX = v.x;
+            if (v.y < minY) minY = v.y;
+            if (v.y > maxY) maxY = v.y;
+            if (v.z < minZ) minZ = v.z;
+            if (v.z > maxZ) maxZ = v.z;
+            count++;
+          }
+        }
+      }
+    }
+  }
+
+  if (count === 0) return null;
+  return {
+    minX, maxX, minY, maxY, minZ, maxZ,
+    allInFront,
+    centerInFront: allInFront,
+    centerX: (minX + maxX) * 0.5,
+    centerY: (minY + maxY) * 0.5
+  };
+}
+
 export class PaperPlaneTour {
   constructor(scene, colliders, callbacks, options = null) {
     this.scene = scene;
@@ -214,6 +290,7 @@ export class PaperPlaneTour {
       this.boardPositions = options;
       this.exhibitBoxes = new Map();
       this.coreBoxes = new Map();
+      this.coreMeshes = new Map();
       this.boardBoxes = new Map();
     } else {
       const opts = options || {};
@@ -221,6 +298,7 @@ export class PaperPlaneTour {
       this.boardPositions = opts.boardPositions || new Map();
       this.exhibitBoxes = opts.exhibitBoxes || new Map();
       this.coreBoxes = opts.coreBoxes || new Map();
+      this.coreMeshes = opts.coreMeshes || new Map();
       this.boardBoxes = opts.boardBoxes || new Map();
     }
 
@@ -287,11 +365,30 @@ export class PaperPlaneTour {
     return true;
   }
 
+  _projectExhibitCore(exId, cam, fallbackBox) {
+    const meshes = this.coreMeshes.get(exId);
+    if (meshes && meshes.length > 0) {
+      const p = projectMeshesToNDC(meshes, cam);
+      if (p) return p;
+    }
+    return projectBoxToNDC(fallbackBox, cam);
+  }
+
+  _getShowcaseEyeY(ex, coreCenter, hDist) {
+    // Elevated high three-quarter viewpoint (~32.5 deg depression) for Sea Turtle so the
+    // 5-vertebral & 5-pair costal carapace layout reads clearly without foreshortening!
+    if (ex.id === 'sea_turtle') {
+      const depRad = THREE.MathUtils.degToRad(32.5);
+      return THREE.MathUtils.clamp(coreCenter.y + hDist * Math.tan(depRad), 2.75, 3.65);
+    }
+    return ARRIVAL_EYE_Y;
+  }
+
   _computeShowcaseSpot(ex) {
     // Closed-loop render-level showcase camera solver using:
     //  1. Per-exhibit designated showcaseDir (front-side 3/4 diagonal for skeletons/long exhibits)
-    //  2. Real exhibit Box3 + real sign-board Box3 projected via real PerspectiveCamera
-    //  3. Strict ZERO 2D NDC overlap (<= 0.02 NDC) between board and exhibit boxes
+    //  2. Accurate per-mesh OBB projection (no phantom rotated-AABB inflation!) + board Box3
+    //  3. Strict ZERO 2D NDC overlap (<= 0.02 NDC) between board and core specimen
     const exRoomId = getRoomForPoint(ex.pos.x, ex.pos.z).id;
     const exBox =
       this.exhibitBoxes.get(ex.id) ||
@@ -328,13 +425,13 @@ export class PaperPlaneTour {
 
     // Allow stepping right up close (staying collision-free!) so the CORE specimen itself fills ~half screen width (>= 0.95 NDC)!
     const minFitDist = Math.max(
-      1.1,
-      (coreSize.y * 0.42) / Math.tan(fovRad / 2) + Math.max(coreSize.x, coreSize.z) * 0.28
+      1.05,
+      (coreSize.y * 0.38) / Math.tan(fovRad / 2) + Math.min(coreSize.x, coreSize.z) * 0.25
     );
     const maxDist = Math.max(minFitDist + 4.4, ex.id === 'brachiosaurus' ? 11.4 : 7.0);
 
-    // Search cone centred on ex.showcaseDir first (tightest deviation preferred)
-    const coneOffsetsDeg = [0, -5, 5, -10, 10, -15, 15, -20, 20, -25, 25];
+    // Search cone centred on ex.showcaseDir first (broad enough for long fossils to open their profile cleanly)
+    const coneOffsetsDeg = [0, -5, 5, -10, 10, -15, 15, -20, 20, -25, 25, -30, 30];
     const panAnglesDeg = [0, 3, -3, 6, -6, 10, -10];
 
     let best = null;
@@ -358,29 +455,33 @@ export class PaperPlaneTour {
         const cx = coreCenter.x + ux * d;
         const cz = coreCenter.z + uz * d;
         if (getRoomForPoint(cx, cz).id !== exRoomId) continue;
-        if (!this._isSpotClear(cx, cz, PLAYER_RADIUS + 0.12)) continue;
+        if (!this._isSpotClear(cx, cz, PLAYER_RADIUS + 0.04)) continue;
         if (!this._isSightlineClear(cx, cz, ex)) continue;
 
         const isWideClear = this._isSpotClear(cx, cz, 1.15);
         const edx = coreCenter.x - cx;
         const edz = coreCenter.z - cz;
         const hDist = Math.hypot(edx, edz) || 1;
+        const spotEyeY = this._getShowcaseEyeY(ex, coreCenter, hDist);
         const baseYaw = Math.atan2(-edx, -edz);
-        const targetY = coreCenter.y + Math.min(0.18, coreSize.y * 0.06);
-        const basePitch = THREE.MathUtils.clamp(Math.atan2(targetY - ARRIVAL_EYE_Y, hDist), -0.58, 0.38);
+        const targetY =
+          ex.id === 'sea_turtle'
+            ? coreCenter.y + 0.04
+            : coreCenter.y + Math.min(0.18, coreSize.y * 0.06);
+        const basePitch = THREE.MathUtils.clamp(Math.atan2(targetY - spotEyeY, hDist), -0.68, 0.38);
 
         for (const panDeg of panAnglesDeg) {
           const yaw = baseYaw + THREE.MathUtils.degToRad(panDeg);
           const pitch = basePitch;
 
-          testCam.position.set(cx, ARRIVAL_EYE_Y, cz);
+          testCam.position.set(cx, spotEyeY, cz);
           testCam.rotation.set(pitch, yaw, 0, 'YXZ');
           testCam.updateMatrixWorld(true);
           testCam.updateProjectionMatrix();
 
-          const coreProj = projectBoxToNDC(coreBox, testCam);
+          const coreProj = this._projectExhibitCore(ex.id, testCam, coreBox);
           if (!coreProj.allInFront) continue;
-          // Hard constraint: ALL 8 CORE exhibit corners within [-0.88, 0.88] NDC (margin inside ±0.90)
+          // Hard constraint: ALL core exhibit geometry within [-0.88, 0.88] NDC (margin inside ±0.90)
           if (
             coreProj.minX < -0.88 ||
             coreProj.maxX > 0.88 ||
@@ -416,7 +517,7 @@ export class PaperPlaneTour {
           const centerScore = 24.0 - Math.abs(coreProj.centerX) * 45.0;
           const hudClearBonus = coreProj.maxY <= 0.72 ? 6.0 : 0.0;
           const zeroOverlapBonus = overlapNDC === 0 ? 18.0 : 0.0;
-          const dirScore = 22.0 - Math.abs(offDeg) * 0.8 - Math.abs(panDeg) * 0.9;
+          const dirScore = 22.0 - Math.abs(offDeg) * 0.7 - Math.abs(panDeg) * 0.9;
           const profileBonus =
             ex.isLongProfile && angleFromFrontDeg >= 30 && angleFromFrontDeg <= 55 ? 12.0 : 0.0;
 
@@ -435,7 +536,7 @@ export class PaperPlaneTour {
             best = {
               x: cx,
               z: cz,
-              eyeY: ARRIVAL_EYE_Y,
+              eyeY: spotEyeY,
               yaw,
               pitch,
               dist: hDist,
@@ -738,7 +839,8 @@ export class PaperPlaneTour {
 
       const remToStop = computePathLength(playerState.pos.x, playerState.pos.z, this.waypoints);
       // Smoothly lift eye height to showcase height during final 2.5m approach
-      const targetEyeY = remToStop < 2.5 ? THREE.MathUtils.lerp(ARRIVAL_EYE_Y, 1.65, remToStop / 2.5) : 1.65;
+      const desiredArrivalEyeY = (this.arrivalSpot && this.arrivalSpot.eyeY) || ARRIVAL_EYE_Y;
+      const targetEyeY = remToStop < 2.5 ? THREE.MathUtils.lerp(desiredArrivalEyeY, 1.65, remToStop / 2.5) : 1.65;
       playerState.pos.y += (targetEyeY - playerState.pos.y) * Math.min(1, dt * 5.0);
       const targetScale = remToStop < 2.2 ? THREE.MathUtils.lerp(0.32, 0.62, remToStop / 2.2) : 0.62;
       this.planeScale += (targetScale - this.planeScale) * Math.min(1, dt * 6.0);
@@ -851,7 +953,8 @@ export class PaperPlaneTour {
 
       // Maintain showcase eye height and solved showcase yaw/pitch (so board stays off-centre!)
       const spot = this.arrivalSpot;
-      playerState.pos.y += (ARRIVAL_EYE_Y - playerState.pos.y) * Math.min(1, dt * 6.0);
+      const targetArrEyeY = (spot && spot.eyeY) || ARRIVAL_EYE_Y;
+      playerState.pos.y += (targetArrEyeY - playerState.pos.y) * Math.min(1, dt * 6.0);
       if (spot) {
         let yDiff = spot.yaw - playerState.yaw;
         while (yDiff > Math.PI) yDiff -= Math.PI * 2;
@@ -860,6 +963,153 @@ export class PaperPlaneTour {
         playerState.pitch += (spot.pitch - playerState.pitch) * Math.min(1, dt * 5.5);
       }
     }
+  }
+
+  _refineArrivalLive(playerState, ex) {
+    // Runtime self-correction using the ACTUAL live camera:
+    // Measure true rendered NDC width of the exhibit core; if < 0.90 NDC, step forward along the
+    // camera view direction in small collision-safe increments (keeping the info board outside the
+    // central zone and overlap <= 0.02) until width >= 0.90 or movement is blocked.
+    const cam = this.camera;
+    if (!cam || !ex) return;
+
+    const exRoomId = getRoomForPoint(ex.pos.x, ex.pos.z).id;
+    const exBox =
+      this.exhibitBoxes.get(ex.id) ||
+      new THREE.Box3(
+        new THREE.Vector3(ex.pos.x - ex.collider.halfX, 0, ex.pos.z - ex.collider.halfZ),
+        new THREE.Vector3(ex.pos.x + ex.collider.halfX, 2.4, ex.pos.z + ex.collider.halfZ)
+      );
+    const coreBox = this.coreBoxes.get(ex.id) || exBox;
+    const bdBox = this.boardBoxes.get(ex.id) || null;
+    const coreCenter = coreBox.getCenter(new THREE.Vector3());
+    const coreSize = coreBox.getSize(new THREE.Vector3());
+
+    const evaluateAt = (cx, cy, cz, yaw, pitch) => {
+      cam.position.set(cx, cy, cz);
+      cam.rotation.set(pitch, yaw, 0, 'YXZ');
+      cam.updateMatrixWorld(true);
+      cam.updateProjectionMatrix();
+
+      const cp = this._projectExhibitCore(ex.id, cam, coreBox);
+      if (!cp.allInFront) return null;
+      if (cp.minX < -0.90 || cp.maxX > 0.90 || cp.minY < -0.90 || cp.maxY > 0.90) return null;
+
+      let ov = 0;
+      let boardInCenter = false;
+      if (bdBox) {
+        const bp = projectBoxToNDC(bdBox, cam);
+        if (bp.allInFront || bp.centerInFront) {
+          const ox = Math.max(0, Math.min(cp.maxX, bp.maxX) - Math.max(cp.minX, bp.minX));
+          const oy = Math.max(0, Math.min(cp.maxY, bp.maxY) - Math.max(cp.minY, bp.minY));
+          ov = Math.min(ox, oy);
+          if (ov > 0.02) return null;
+          // Keep info board out of the central zone when fully visible
+          if (bp.allInFront && Math.abs(bp.centerX) <= 0.45 && bp.maxY >= -0.50) {
+            boardInCenter = true;
+          }
+        }
+      }
+      if (boardInCenter) return null;
+      return { coreW: cp.maxX - cp.minX, ov, cp };
+    };
+
+    // Sync live camera to current arrival pose and measure initial live NDC width
+    cam.position.copy(playerState.pos);
+    cam.rotation.set(playerState.pitch, playerState.yaw, 0, 'YXZ');
+    cam.updateMatrixWorld(true);
+    cam.updateProjectionMatrix();
+
+    let curEval = evaluateAt(
+      playerState.pos.x,
+      playerState.pos.y,
+      playerState.pos.z,
+      playerState.yaw,
+      playerState.pitch
+    );
+    let curCoreW = curEval
+      ? curEval.coreW
+      : (() => {
+          const p = this._projectExhibitCore(ex.id, cam, coreBox);
+          return p.maxX - p.minX;
+        })();
+    let curOv = curEval ? curEval.ov : 0;
+
+    if (curCoreW < 0.90) {
+      const fwdX = -Math.sin(playerState.yaw);
+      const fwdZ = -Math.cos(playerState.yaw);
+      const rightX = -fwdZ;
+      const rightZ = fwdX;
+      const stepDist = 0.08;
+      const maxSteps = 55;
+      const latOffsets = [0, 0.08, -0.08];
+      const panTweaksDeg = [0, 2, -2, 4, -4];
+
+      for (let step = 0; step < maxSteps && curCoreW < 0.90; step++) {
+        let accepted = null;
+        for (const lat of latOffsets) {
+          const nx = playerState.pos.x + fwdX * stepDist + rightX * lat;
+          const nz = playerState.pos.z + fwdZ * stepDist + rightZ * lat;
+          if (getRoomForPoint(nx, nz).id !== exRoomId) continue;
+
+          // Respect existing collision system & player radius strictly
+          const colTest = new THREE.Vector3(nx, playerState.pos.y, nz);
+          resolveCollision(colTest, PLAYER_RADIUS, this.colliders);
+          if (Math.hypot(colTest.x - nx, colTest.z - nz) > 0.004) continue;
+          if (!this._isSightlineClear(nx, nz, ex)) continue;
+
+          const edx = coreCenter.x - nx;
+          const edz = coreCenter.z - nz;
+          const hDist = Math.hypot(edx, edz) || 1;
+          const ny = this._getShowcaseEyeY(ex, coreCenter, hDist);
+          const targetY =
+            ex.id === 'sea_turtle'
+              ? coreCenter.y + 0.04
+              : coreCenter.y + Math.min(0.18, coreSize.y * 0.06);
+          const baseYaw = Math.atan2(-edx, -edz);
+          const pitch = THREE.MathUtils.clamp(Math.atan2(targetY - ny, hDist), -0.68, 0.38);
+
+          for (const panDeg of panTweaksDeg) {
+            const yaw = baseYaw + THREE.MathUtils.degToRad(panDeg);
+            const ev = evaluateAt(nx, ny, nz, yaw, pitch);
+            if (ev && ev.coreW > curCoreW + 0.002) {
+              if (!accepted || ev.coreW > accepted.ev.coreW) {
+                accepted = { nx, ny, nz, yaw, pitch, hDist, ev };
+              }
+              break;
+            }
+          }
+          if (accepted) break;
+        }
+
+        if (!accepted) break; // Movement blocked by collision, framing bounds, or board overlap
+        playerState.pos.set(accepted.nx, accepted.ny, accepted.nz);
+        playerState.yaw = accepted.yaw;
+        playerState.pitch = accepted.pitch;
+        curCoreW = accepted.ev.coreW;
+        curOv = accepted.ev.ov;
+        if (this.arrivalSpot) {
+          this.arrivalSpot.x = accepted.nx;
+          this.arrivalSpot.z = accepted.nz;
+          this.arrivalSpot.eyeY = accepted.ny;
+          this.arrivalSpot.yaw = accepted.yaw;
+          this.arrivalSpot.pitch = accepted.pitch;
+          this.arrivalSpot.dist = accepted.hDist;
+          this.arrivalSpot.overlapNDC = curOv;
+        }
+      }
+    }
+
+    // Final live-camera sync & console telemetry
+    cam.position.copy(playerState.pos);
+    cam.rotation.set(playerState.pitch, playerState.yaw, 0, 'YXZ');
+    cam.updateMatrixWorld(true);
+    cam.updateProjectionMatrix();
+    const finalDist = Math.hypot(coreCenter.x - playerState.pos.x, coreCenter.z - playerState.pos.z);
+    const pitchDeg = THREE.MathUtils.radToDeg(playerState.pitch);
+    console.log(
+      `[showcase] ${ex.id} final coreW=${curCoreW.toFixed(3)} (${(curCoreW * 50).toFixed(1)}% screenW) dist=${finalDist.toFixed(2)}m eyeY=${playerState.pos.y.toFixed(2)}m pitch=${pitchDeg.toFixed(1)}deg ov=${curOv.toFixed(3)}`
+    );
   }
 
   _arrive(playerState) {
@@ -876,7 +1126,10 @@ export class PaperPlaneTour {
       playerState.yaw = spot.yaw;
       playerState.pitch = spot.pitch;
 
-      const parked = this._getParkedPlanePos(this.targetExhibit, 0, spot);
+      // Runtime live-camera self-correction: step closer if actual live NDC width < 0.90
+      this._refineArrivalLive(playerState, this.targetExhibit);
+
+      const parked = this._getParkedPlanePos(this.targetExhibit, 0, this.arrivalSpot);
       this.planePos.copy(parked);
       this.planeScale = 0.28;
       this.planeGroup.scale.setScalar(this.planeScale);

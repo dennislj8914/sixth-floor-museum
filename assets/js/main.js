@@ -414,6 +414,7 @@ const paperTour = new PaperPlaneTour(scene, arch.colliders, {
   boardPositions: exhibitSystem.boardPositions,
   exhibitBoxes: exhibitSystem.exhibitBoxes,
   coreBoxes: exhibitSystem.coreBoxes,
+  coreMeshes: exhibitSystem.coreMeshes,
   boardBoxes: exhibitSystem.boardBoxes
 });
 

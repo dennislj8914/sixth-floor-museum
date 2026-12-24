@@ -584,10 +584,18 @@ export function makeCarapaceMosaicTextures() {
   const shellRy = S * 0.485;
 
   const scutePalettes = [
-    ['#d9843b', '#b55622', '#702d0f'], // warm loggerhead reddish-amber
-    ['#cc7330', '#9f471a', '#5f250c'], // rich chestnut-amber
-    ['#de9545', '#b96426', '#763612'], // golden-amber brown
-    ['#c56a2c', '#964218', '#59230b']  // deep burnt-sienna
+    ['#c86f30', '#9a4619', '#5a220a'], // marginal warm sienna
+    ['#be6529', '#8e3f16', '#521e09']
+  ];
+  // Distinctly warmer & lighter golden-amber for the 5 central vertebral scutes (V1–V5)
+  const vertebralPalettes = [
+    ['#f4c26b', '#df9440', '#9e541c'],
+    ['#f7cb78', '#e59d48', '#a65a1f']
+  ];
+  // Deeper, richer reddish-chestnut brown for the 5 pairs of lateral costal scutes (C1–C5)
+  const costalPalettes = [
+    ['#b55924', '#8b3a15', '#501c08'],
+    ['#a64e1e', '#7d3311', '#461807']
   ];
 
   function drawAnatomicalScute(pts, pal, seedIdx) {
@@ -739,7 +747,7 @@ export function makeCarapaceMosaicTextures() {
         [cx + side * inBot, yBot],
         [cx + side * inMid, yMid]
       ];
-      drawAnatomicalScute(pts, scutePalettes[(i + (side > 0 ? 1 : 2)) % scutePalettes.length], i * 2 + (side > 0 ? 10 : 20));
+      drawAnatomicalScute(pts, costalPalettes[(i + (side > 0 ? 0 : 1)) % costalPalettes.length], i * 2 + (side > 0 ? 10 : 20));
     }
   }
 
@@ -760,7 +768,7 @@ export function makeCarapaceMosaicTextures() {
       [cx - wBot, yBot],
       [cx - wMid, yMid]
     ];
-    drawAnatomicalScute(pts, scutePalettes[i % scutePalettes.length], i);
+    drawAnatomicalScute(pts, vertebralPalettes[i % vertebralPalettes.length], i);
   }
 
   return {
