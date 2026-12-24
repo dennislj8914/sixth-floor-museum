@@ -213,12 +213,14 @@ export class PaperPlaneTour {
       this.camera = null;
       this.boardPositions = options;
       this.exhibitBoxes = new Map();
+      this.coreBoxes = new Map();
       this.boardBoxes = new Map();
     } else {
       const opts = options || {};
       this.camera = opts.camera || null;
       this.boardPositions = opts.boardPositions || new Map();
       this.exhibitBoxes = opts.exhibitBoxes || new Map();
+      this.coreBoxes = opts.coreBoxes || new Map();
       this.boardBoxes = opts.boardBoxes || new Map();
     }
 
@@ -297,9 +299,11 @@ export class PaperPlaneTour {
         new THREE.Vector3(ex.pos.x - ex.collider.halfX, 0, ex.pos.z - ex.collider.halfZ),
         new THREE.Vector3(ex.pos.x + ex.collider.halfX, 2.4, ex.pos.z + ex.collider.halfZ)
       );
+    // CORE specimen box (the actual fossil/animal/plant excluding pedestal, rock slab, and board!)
+    const coreBox = this.coreBoxes.get(ex.id) || exBox;
     const bdBox = this.boardBoxes.get(ex.id) || null;
-    const exCenter = exBox.getCenter(new THREE.Vector3());
-    const exSize = exBox.getSize(new THREE.Vector3());
+    const coreCenter = coreBox.getCenter(new THREE.Vector3());
+    const coreSize = coreBox.getSize(new THREE.Vector3());
 
     // Normalize exhibit's anatomical front axis & designated showcase direction
     const rawFrontX = ex.frontDir ? ex.frontDir.x : ex.viewPos.x - ex.pos.x;
@@ -322,11 +326,12 @@ export class PaperPlaneTour {
     const testCam = new THREE.PerspectiveCamera(fovDeg, aspect, 0.08, 90);
     testCam.rotation.order = 'YXZ';
 
+    // Allow stepping right up close (staying collision-free!) so the CORE specimen itself fills >= 0.45 NDC!
     const minFitDist = Math.max(
-      2.1,
-      (exSize.y * 0.52) / Math.tan(fovRad / 2) + Math.max(exSize.x, exSize.z) * 0.38
+      1.35,
+      (coreSize.y * 0.42) / Math.tan(fovRad / 2) + Math.max(coreSize.x, coreSize.z) * 0.34
     );
-    const maxDist = Math.max(minFitDist + 3.6, ex.id === 'brachiosaurus' ? 11.4 : 7.4);
+    const maxDist = Math.max(minFitDist + 4.4, ex.id === 'brachiosaurus' ? 11.4 : 7.0);
 
     // Search cone centred on ex.showcaseDir first (tightest deviation preferred)
     const coneOffsetsDeg = [0, -5, 5, -10, 10, -15, 15, -20, 20, -25, 25];
@@ -349,20 +354,20 @@ export class PaperPlaneTour {
       if (angleFromFrontDeg > 75) continue;
       if (ex.isLongProfile && angleFromFrontDeg < 20) continue;
 
-      for (let d = maxDist; d >= minFitDist; d -= 0.25) {
-        const cx = exCenter.x + ux * d;
-        const cz = exCenter.z + uz * d;
+      for (let d = maxDist; d >= minFitDist; d -= 0.2) {
+        const cx = coreCenter.x + ux * d;
+        const cz = coreCenter.z + uz * d;
         if (getRoomForPoint(cx, cz).id !== exRoomId) continue;
         if (!this._isSpotClear(cx, cz, PLAYER_RADIUS + 0.12)) continue;
         if (!this._isSightlineClear(cx, cz, ex)) continue;
 
-        const openBonus = this._isSpotClear(cx, cz, 1.3) ? 8.0 : 0.0;
-        const edx = exCenter.x - cx;
-        const edz = exCenter.z - cz;
+        const openBonus = this._isSpotClear(cx, cz, 1.15) ? 6.0 : 0.0;
+        const edx = coreCenter.x - cx;
+        const edz = coreCenter.z - cz;
         const hDist = Math.hypot(edx, edz) || 1;
         const baseYaw = Math.atan2(-edx, -edz);
-        const targetY = exCenter.y + Math.min(0.24, exSize.y * 0.06);
-        const basePitch = THREE.MathUtils.clamp(Math.atan2(targetY - ARRIVAL_EYE_Y, hDist), -0.48, 0.35);
+        const targetY = coreCenter.y + Math.min(0.18, coreSize.y * 0.06);
+        const basePitch = THREE.MathUtils.clamp(Math.atan2(targetY - ARRIVAL_EYE_Y, hDist), -0.58, 0.38);
 
         for (const panDeg of panAnglesDeg) {
           const yaw = baseYaw + THREE.MathUtils.degToRad(panDeg);
@@ -373,14 +378,14 @@ export class PaperPlaneTour {
           testCam.updateMatrixWorld(true);
           testCam.updateProjectionMatrix();
 
-          const exProj = projectBoxToNDC(exBox, testCam);
-          if (!exProj.allInFront) continue;
-          // Hard constraint: ALL 8 exhibit bbox corners within [-0.88, 0.88] NDC (margin inside ±0.90)
+          const coreProj = projectBoxToNDC(coreBox, testCam);
+          if (!coreProj.allInFront) continue;
+          // Hard constraint: ALL 8 CORE exhibit corners within [-0.88, 0.88] NDC (margin inside ±0.90)
           if (
-            exProj.minX < -0.88 ||
-            exProj.maxX > 0.88 ||
-            exProj.minY < -0.88 ||
-            exProj.maxY > 0.88
+            coreProj.minX < -0.88 ||
+            coreProj.maxX > 0.88 ||
+            coreProj.minY < -0.88 ||
+            coreProj.maxY > 0.88
           ) {
             continue;
           }
@@ -390,24 +395,24 @@ export class PaperPlaneTour {
           if (bdBox) {
             bdProj = projectBoxToNDC(bdBox, testCam);
             if (bdProj.allInFront || bdProj.centerInFront) {
-              const ox = Math.max(0, Math.min(exProj.maxX, bdProj.maxX) - Math.max(exProj.minX, bdProj.minX));
-              const oy = Math.max(0, Math.min(exProj.maxY, bdProj.maxY) - Math.max(exProj.minY, bdProj.minY));
+              const ox = Math.max(0, Math.min(coreProj.maxX, bdProj.maxX) - Math.max(coreProj.minX, bdProj.minX));
+              const oy = Math.max(0, Math.min(coreProj.maxY, bdProj.maxY) - Math.max(coreProj.minY, bdProj.minY));
               overlapNDC = Math.min(ox, oy);
-              // Strict ZERO OVERLAP constraint (at most 0.02 NDC margin overlap!)
+              // Strict ZERO OVERLAP between CORE specimen and sign board (at most 0.02 NDC!)
               if (overlapNDC > 0.02) continue;
             }
           }
 
-          const exWidthNDC = exProj.maxX - exProj.minX;
-          const exHeightNDC = exProj.maxY - exProj.minY;
-          // Minimum frame-fill requirement: strongly require projected width >= 0.45 NDC when collision allows!
+          const coreWidthNDC = coreProj.maxX - coreProj.minX;
+          const coreHeightNDC = coreProj.maxY - coreProj.minY;
+          // Require CORE specimen projected width >= 0.45 NDC when collision allows!
           const fillBonus =
-            exWidthNDC >= 0.45
-              ? 65.0 - Math.abs(exWidthNDC - 0.62) * 28.0
-              : exWidthNDC * 100.0;
-          const heightScore = 24.0 - Math.abs(exHeightNDC - 0.78) * 22.0;
-          const centerScore = 24.0 - Math.abs(exProj.centerX) * 45.0;
-          const hudClearBonus = exProj.maxY <= 0.68 ? 8.0 : 0.0;
+            coreWidthNDC >= 0.45
+              ? 85.0 - Math.abs(coreWidthNDC - 0.62) * 26.0
+              : coreWidthNDC * 140.0;
+          const heightScore = 24.0 - Math.abs(coreHeightNDC - 0.72) * 22.0;
+          const centerScore = 24.0 - Math.abs(coreProj.centerX) * 45.0;
+          const hudClearBonus = coreProj.maxY <= 0.68 ? 8.0 : 0.0;
           const zeroOverlapBonus = overlapNDC === 0 ? 18.0 : 0.0;
           const dirScore = 26.0 - Math.abs(offDeg) * 1.0 - Math.abs(panDeg) * 0.9;
           const profileBonus =
@@ -434,7 +439,7 @@ export class PaperPlaneTour {
               dist: hDist,
               angleFromFrontDeg,
               overlapNDC,
-              exProj,
+              coreProj,
               bdProj
             };
           }

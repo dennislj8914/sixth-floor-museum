@@ -7,6 +7,7 @@ import {
   makeSpeckledStoneTextures,
   makePetrifiedWoodTexture,
   makeTurtleScuteTextures,
+  makeCarapaceMosaicTextures,
   makeTurtleSkinTextures,
   makeCausticsTexture,
   makeVeinedLeafTextures,
@@ -40,6 +41,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   const beacons = new Map();
   const boardPositions = new Map();
   const exhibitBoxes = new Map();
+  const coreBoxes = new Map();
   const boardBoxes = new Map();
 
   // =========================================================================
@@ -52,6 +54,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   const clawStoneTex = makeSpeckledStoneTextures('#7d634a', '#3e2d1e', '#b5997b', 2311);
   const petrifiedWoodTex = makePetrifiedWoodTexture();
   const turtleScuteTex = makeTurtleScuteTextures();
+  const carapaceMosaicTex = makeCarapaceMosaicTextures();
   const turtleSkinTex = makeTurtleSkinTextures();
   const causticsTex = makeCausticsTexture();
   const leafTex = makeVeinedLeafTextures();
@@ -63,19 +66,19 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     color: 0xf2e6cc,
     map: boneTex.map,
     bumpMap: boneTex.bumpMap,
-    bumpScale: 0.055,
+    bumpScale: 0.08,
     roughnessMap: boneTex.roughnessMap,
-    roughness: 0.92,
-    metalness: 0.05
+    roughness: 0.94,
+    metalness: 0.04
   });
   const boneDarkMat = new THREE.MeshStandardMaterial({
-    color: 0xc9b086,
+    color: 0xbfa376,
     map: boneTex.map,
     bumpMap: boneTex.bumpMap,
-    bumpScale: 0.065,
+    bumpScale: 0.09,
     roughnessMap: boneTex.roughnessMap,
-    roughness: 0.96,
-    metalness: 0.06
+    roughness: 0.98,
+    metalness: 0.05
   });
   const socketDarkMat = new THREE.MeshStandardMaterial({ color: 0x241f1a, roughness: 0.95 });
 
@@ -90,9 +93,10 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   const ammoniteMat = new THREE.MeshStandardMaterial({
     map: ammoniteTex.map,
     bumpMap: ammoniteTex.bumpMap,
-    bumpScale: 0.032,
-    roughness: 0.58,
-    metalness: 0.1
+    bumpScale: 0.045,
+    roughness: 0.56,
+    metalness: 0.1,
+    side: THREE.DoubleSide
   });
   const ammoniteRibMat = new THREE.MeshStandardMaterial({
     color: 0x9b7444,
@@ -124,11 +128,13 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     metalness: 0.08
   });
 
-  // Sea Life & Aquarium Materials (3 per-scute colour variations + dark seam shell base)
+  // Sea Life & Aquarium Materials (full-dome scute mosaic + 3 per-scute colour variations)
   const turtleSeamBaseMat = new THREE.MeshStandardMaterial({
-    color: 0x20150b,
-    roughness: 0.94,
-    metalness: 0.02
+    map: carapaceMosaicTex.map,
+    bumpMap: carapaceMosaicTex.bumpMap,
+    bumpScale: 0.068,
+    roughness: 0.62,
+    metalness: 0.04
   });
   const turtleScuteMats = [
     new THREE.MeshStandardMaterial({
@@ -170,13 +176,13 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     roughness: 0.78
   });
   const waterVolumeMat = new THREE.MeshPhysicalMaterial({
-    color: 0x249ec4,
+    color: 0x28a4cc,
     transparent: true,
-    opacity: 0.28,
-    roughness: 0.08,
+    opacity: 0.13,
+    roughness: 0.06,
     metalness: 0.04,
-    reflectivity: 0.85,
-    clearcoat: 0.9,
+    reflectivity: 0.75,
+    clearcoat: 0.85,
     depthWrite: false
   });
   const waterSurfaceMat = new THREE.MeshPhysicalMaterial({
@@ -263,20 +269,22 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     9
   );
   const sharedNeuralSpineGeo = new THREE.BoxGeometry(0.32, 1.15, 0.45);
-  // Hourglass-tapered femur/humerus bone profile (flared joint epiphyses pinching to narrow mid-shaft!)
+  // Exaggerated anatomical hourglass femur/humerus profile (broad flared joint ends, visibly slender midshaft!)
   const sharedLimbShaftGeo = new THREE.LatheGeometry(
     [
-      new THREE.Vector2(0.45, -0.5),
-      new THREE.Vector2(1.38, -0.44),
-      new THREE.Vector2(1.18, -0.34),
-      new THREE.Vector2(0.72, -0.14),
-      new THREE.Vector2(0.64, 0.0),
-      new THREE.Vector2(0.74, 0.16),
-      new THREE.Vector2(1.22, 0.35),
-      new THREE.Vector2(1.42, 0.44),
-      new THREE.Vector2(0.45, 0.5)
+      new THREE.Vector2(0.55, -0.5),
+      new THREE.Vector2(1.88, -0.45),
+      new THREE.Vector2(1.62, -0.35),
+      new THREE.Vector2(0.82, -0.2),
+      new THREE.Vector2(0.46, -0.06),
+      new THREE.Vector2(0.44, 0.0),
+      new THREE.Vector2(0.48, 0.08),
+      new THREE.Vector2(0.86, 0.22),
+      new THREE.Vector2(1.68, 0.36),
+      new THREE.Vector2(1.92, 0.45),
+      new THREE.Vector2(0.55, 0.5)
     ],
-    10
+    12
   );
   const sharedToothGeo = new THREE.ConeGeometry(0.016, 0.055, 5);
 
@@ -300,46 +308,50 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     parent.add(disc);
 
     if (addSpotPool && spotPoolTex) {
+      // Large warm golden gallery light pool extending well beyond the pedestal onto the open wood floor!
       const pool = new THREE.Mesh(
-        new THREE.PlaneGeometry(rx * 3.1, rz * 3.1),
+        new THREE.PlaneGeometry(rx * 4.6, rz * 4.6),
         new THREE.MeshBasicMaterial({
           map: spotPoolTex,
           transparent: true,
-          opacity: 0.95,
+          opacity: 0.9,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         })
       );
       pool.rotation.x = -Math.PI / 2;
-      pool.position.y = 0.022;
+      pool.position.y = 0.025;
       pool.userData.isShadow = true;
       parent.add(pool);
     }
   }
 
   function addStandardPedestal(parent, w = 1.6, h = 0.95, d = 1.4, withGlass = false, glassH = 1.05, spotPool = false) {
+    const pedGroup = new THREE.Group();
+    pedGroup.userData.isPedestal = true;
+
     const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.14, d + 0.14), greenTrimMat);
     base.position.y = 0.07;
     base.receiveShadow = true;
-    parent.add(base);
+    pedGroup.add(base);
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.18, d), creamPedestalMat);
     body.position.y = 0.14 + (h - 0.18) / 2;
     body.castShadow = true;
     body.receiveShadow = true;
-    parent.add(body);
+    pedGroup.add(body);
 
     const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.08, d + 0.08), woodPedestalMat);
     top.position.y = h;
     top.receiveShadow = true;
-    parent.add(top);
+    pedGroup.add(top);
 
     if (withGlass) {
       const gw = w - 0.12;
       const gd = d - 0.12;
       const box = new THREE.Mesh(new THREE.BoxGeometry(gw, glassH, gd), glassMat);
       box.position.y = h + glassH / 2 + 0.04;
-      parent.add(box);
+      pedGroup.add(box);
 
       // Sleek brass vitrine corner mullions & top rim for realistic glass display case
       const postGeo = new THREE.BoxGeometry(0.026, glassH, 0.026);
@@ -347,7 +359,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
         for (const sz of [-1, 1]) {
           const post = new THREE.Mesh(postGeo, brassMat);
           post.position.set(sx * (gw / 2), h + glassH / 2 + 0.04, sz * (gd / 2));
-          parent.add(post);
+          pedGroup.add(post);
         }
       }
       const rimF = new THREE.Mesh(new THREE.BoxGeometry(gw + 0.03, 0.024, 0.024), brassMat);
@@ -358,8 +370,9 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
       rimL.position.set(-gw / 2, h + glassH + 0.04, 0);
       const rimR = rimL.clone();
       rimR.position.x = gw / 2;
-      parent.add(rimF, rimB, rimL, rimR);
+      pedGroup.add(rimF, rimB, rimL, rimR);
     }
+    parent.add(pedGroup);
     addShadowDisc(parent, Math.max(w, d) * 0.72, Math.max(w, d) * 0.72, spotPool);
     return h + 0.04;
   }
@@ -543,19 +556,21 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   // =========================================================================
 
   function buildBrachiosaurus(parent, ex) {
-    // Grand circular pedestal in Central Hall with warm spotlight pool
+    // Grand circular pedestal in Central Hall with warm spotlight pool (marked isPedestal so coreBox = skeleton only!)
+    const pedG = new THREE.Group();
+    pedG.userData.isPedestal = true;
     const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.7, 0.34, 24), greenTrimMat);
     ped1.position.y = 0.17;
     ped1.receiveShadow = true;
-    parent.add(ped1);
+    pedG.add(ped1);
     const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.38, 0.42, 24), creamPedestalMat);
     ped2.position.y = 0.55;
     ped2.receiveShadow = true;
-    parent.add(ped2);
+    pedG.add(ped2);
     const pedTop = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.22, 0.06, 24), woodPedestalMat);
     pedTop.position.y = 0.78;
     pedTop.receiveShadow = true;
-    parent.add(pedTop);
+    pedG.add(pedTop);
     addShadowDisc(parent, 2.95, 2.95, true);
 
     // Brass stanchion posts + subtle museum velvet rope ring
@@ -563,10 +578,10 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
       const a = (i / 8) * Math.PI * 2;
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.72, 6), brassMat);
       post.position.set(Math.cos(a) * 2.48, 0.7, Math.sin(a) * 2.48);
-      parent.add(post);
+      pedG.add(post);
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 6), brassMat);
       knob.position.set(Math.cos(a) * 2.48, 1.08, Math.sin(a) * 2.48);
-      parent.add(knob);
+      pedG.add(knob);
     }
     const ropeRing = new THREE.Mesh(
       new THREE.TorusGeometry(2.48, 0.022, 6, 32),
@@ -574,7 +589,8 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     );
     ropeRing.rotation.x = Math.PI / 2;
     ropeRing.position.y = 0.96;
-    parent.add(ropeRing);
+    pedG.add(ropeRing);
+    parent.add(pedG);
 
     // Articulated Realistic Brachiosaurus Skeleton
     const dino = new THREE.Group();
@@ -885,11 +901,12 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     g.position.set(0, topY + 0.45, 0);
     g.rotation.y = -0.45;
 
-    // Uneven vertex-displaced sedimentary rock fossil matrix bed
+    // Uneven vertex-displaced sedimentary rock fossil matrix bed (marked isPedestal so coreBox = fossil skeleton only!)
     const slabGeo = displaceRockyGeometry(new THREE.BoxGeometry(2.68, 0.28, 1.38, 10, 2, 6), 0.025, 4.2, 7.1);
     const matrix = new THREE.Mesh(slabGeo, rockMat);
     matrix.position.y = -0.32;
     matrix.receiveShadow = true;
+    matrix.userData.isPedestal = true;
     g.add(matrix);
 
     // 22 articulated vertebrae curving gracefully into downward tail bend (true Ichthyosaur anatomy!)
@@ -981,30 +998,33 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   function buildAmmonite(parent, ex) {
     const topY = addStandardPedestal(parent, 1.75, 0.95, 1.4, true, 1.15, true);
 
-    // Dark slate sedimentary rock backing plaque angled toward viewer so golden spiral disc pops!
+    // Dark slate rock base & brass cradle (marked isPedestal so coreBox = spiral ammonite shell only!)
+    const baseG = new THREE.Group();
+    baseG.userData.isPedestal = true;
     const rockBackMat = new THREE.MeshStandardMaterial({
-      color: 0x524c44,
+      color: 0x48423a,
       map: stoneTex.map,
       bumpMap: stoneTex.bumpMap,
       bumpScale: 0.04,
       roughness: 0.94
     });
-    const slabGeo = displaceRockyGeometry(new THREE.BoxGeometry(1.18, 0.16, 0.94, 8, 2, 6), 0.018, 5.2, 3.3);
+    const slabGeo = displaceRockyGeometry(new THREE.BoxGeometry(1.18, 0.14, 0.94, 8, 2, 6), 0.016, 5.2, 3.3);
     const slab = new THREE.Mesh(slabGeo, rockBackMat);
-    slab.position.set(0, topY + 0.08, -0.02);
+    slab.position.set(0, topY + 0.07, -0.02);
     slab.receiveShadow = true;
-    parent.add(slab);
+    baseG.add(slab);
 
-    // Brass cradle stand holding the flat planispiral Ammonite disc cleanly upright facing viewer!
-    const cradle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 0.28, 8), brassMat);
-    cradle.position.set(0, topY + 0.18, -0.04);
-    parent.add(cradle);
+    const cradle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.055, 0.24, 8), brassMat);
+    cradle.position.set(0, topY + 0.16, -0.04);
+    baseG.add(cradle);
+    parent.add(baseG);
 
-    // Build TRUE PLANISPIRAL COILED AMMONITE DISC (continuous expanding ribbed logarithmic spiral tube in XY plane!)
-    function createPlanispiralGeometry() {
-      const lengthSegs = 140;
-      const radialSegs = 12;
-      const totalTurns = 3.1; // 3.1 crisp expanding whorls!
+    // ONE CONTINUOUS SMOOTH PLANISPIRAL SHELL TUBE (no discrete blocks, no gaps, verified outward normals!)
+    // Uses 240 segments along 2.85 tightly-coiled logarithmic whorls with 22 smooth rounded ribs (~11 segs/rib).
+    function createContinuousPlanispiralGeometry() {
+      const lengthSegs = 240;
+      const radialSegs = 18;
+      const totalTurns = 2.85;
       const positions = [];
       const uvs = [];
       const indices = [];
@@ -1012,18 +1032,18 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
       for (let i = 0; i <= lengthSegs; i++) {
         const u = i / lengthSegs;
         const theta = u * Math.PI * 2 * totalTurns;
-        // Exponentially expanding logarithmic planispiral in XY plane
-        const centerR = 0.022 * Math.exp(u * 2.82); // grows from 0.022m -> 0.37m
-        const baseTubeR = 0.012 * Math.exp(u * 2.52); // grows from 0.012m -> 0.148m
-        // Sculpted 3D radial shell ribs pulsing along the whorl!
-        const ribWave = 1.0 + 0.14 * Math.sin(u * Math.PI * 2 * 44);
-        const rXY = baseTubeR * ribWave;
-        const rZ = baseTubeR * 0.68 * ribWave; // classic flattened disc whorl cross-section!
+        // Tightly interlocking planar logarithmic spiral (adjacent whorls nest cleanly with zero gaps!)
+        const k = 2.35;
+        const centerR = 0.032 * Math.exp(u * k); // grows 0.032m -> 0.336m
+        // Whorl tube radius chosen so outer whorl's inner wall meets previous whorl's outer wall cleanly
+        const baseTubeR = 0.018 * Math.exp(u * k); // grows 0.018m -> 0.189m
+        // Smooth continuous rounded radial ribs (22 ribs across 240 segs = 10.9 segs/rib -> zero aliasing!)
+        const ribMod = 1.0 + 0.085 * Math.sin(u * Math.PI * 2 * 22);
+        const rXY = baseTubeR * ribMod;
+        const rZ = baseTubeR * 0.56 * ribMod; // flat coiled ammonite disc cross-section!
 
         const cx = Math.cos(theta) * centerR;
         const cy = Math.sin(theta) * centerR;
-        // Local outward radial vector in XY plane is (cos(theta), sin(theta), 0),
-        // and disc normal is (0, 0, 1).
         const radX = Math.cos(theta);
         const radY = Math.sin(theta);
 
@@ -1038,10 +1058,11 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
           const vz = sinP * rZ;
 
           positions.push(vx, vy, vz);
-          uvs.push(u * 4.0, v);
+          uvs.push(u * 2.8, v);
         }
       }
 
+      // Verified outward-pointing CCW triangle winding for (tangent × radial = +Z)
       const stride = radialSegs + 1;
       for (let i = 0; i < lengthSegs; i++) {
         for (let j = 0; j < radialSegs; j++) {
@@ -1049,7 +1070,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
           const b = (i + 1) * stride + j;
           const c = (i + 1) * stride + (j + 1);
           const d = i * stride + (j + 1);
-          indices.push(a, b, d, b, c, d);
+          indices.push(a, d, b, b, d, c);
         }
       }
 
@@ -1062,23 +1083,24 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     }
 
     const ammoniteGroup = new THREE.Group();
-    ammoniteGroup.position.set(0, topY + 0.56, 0.04);
-    // Angle slightly toward the visitor's showcaseDir (+X/+Z) so the flat spiral face reads head-on!
-    ammoniteGroup.rotation.y = 0.35;
-    ammoniteGroup.rotation.x = -0.14;
+    ammoniteGroup.position.set(0, topY + 0.58, 0.04);
+    // Face cleanly toward the visitor's showcaseDir (+X/+Z) so the flat coiled spiral disc reads immediately!
+    ammoniteGroup.rotation.y = 0.42;
+    ammoniteGroup.rotation.x = -0.1;
 
-    const spiralShell = new THREE.Mesh(createPlanispiralGeometry(), ammoniteMat);
+    const spiralShell = new THREE.Mesh(createContinuousPlanispiralGeometry(), ammoniteMat);
     spiralShell.castShadow = true;
     ammoniteGroup.add(spiralShell);
 
-    // Dark recessed umbilicus centre spiral button & crisp living-chamber aperture opening
-    const umbilicus = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), socketDarkMat);
+    // Smooth central umbilicus whorl plug
+    const umbilicus = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.04, 12), ammoniteRibMat);
+    umbilicus.rotation.x = Math.PI / 2;
     ammoniteGroup.add(umbilicus);
 
     parent.add(ammoniteGroup);
 
     animatedHooks.push((t) => {
-      ammoniteGroup.rotation.z = Math.sin(t * 0.55) * 0.05;
+      ammoniteGroup.rotation.z = Math.sin(t * 0.5) * 0.04;
     });
 
     addDisplayBoard(parent, ex, new THREE.Vector3(-1.75, 0, 1.05), 0.25, '#9a6830');
@@ -1216,41 +1238,44 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   }
 
   function buildSeaTurtle(parent, ex) {
-    // Circular Aquarium Reef Tank Base + Rippled Sand + Light Caustic Pattern + Translucent Blue Water Volume!
+    // Circular Aquarium Reef Tank Base + Rippled Sand + Caustic Pattern + Crystal Water Volume
+    // Marked isPedestal so coreBox measures the Sea Turtle itself!
+    const tankG = new THREE.Group();
+    tankG.userData.isPedestal = true;
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1.52, 1.62, 0.52, 20),
       new THREE.MeshStandardMaterial({ color: 0x1a687a, roughness: 0.44, metalness: 0.1 })
     );
     base.position.y = 0.26;
     base.receiveShadow = true;
-    parent.add(base);
+    tankG.add(base);
 
     const sandGeo = displaceRockyGeometry(new THREE.CylinderGeometry(1.42, 1.42, 0.12, 20, 2), 0.025, 4.0, 2.5);
     const sand = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ color: 0xe2cc98, roughness: 0.92 }));
     sand.position.y = 0.54;
     sand.receiveShadow = true;
-    parent.add(sand);
+    tankG.add(sand);
 
     // Animated underwater light caustic layer shimmering over the sandy tank floor!
     const causticDisc = new THREE.Mesh(new THREE.CircleGeometry(1.39, 20), causticsMat);
     causticDisc.rotation.x = -Math.PI / 2;
     causticDisc.position.y = 0.62;
-    parent.add(causticDisc);
+    tankG.add(causticDisc);
 
-    // Translucent blue aquarium water volume + gentle shimmering top water surface + brass tank rim
+    // Crystal translucent blue aquarium water volume + gentle shimmering top water surface + brass tank rim
     const waterVol = new THREE.Mesh(new THREE.CylinderGeometry(1.44, 1.44, 1.56, 20, 1, true), waterVolumeMat);
     waterVol.position.y = 1.34;
-    parent.add(waterVol);
+    tankG.add(waterVol);
 
     const waterTop = new THREE.Mesh(new THREE.CircleGeometry(1.43, 20), waterSurfaceMat);
     waterTop.rotation.x = -Math.PI / 2;
     waterTop.position.y = 2.12;
-    parent.add(waterTop);
+    tankG.add(waterTop);
 
     const tankRim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.032, 8, 28), brassMat);
     tankRim.rotation.x = Math.PI / 2;
     tankRim.position.y = 2.13;
-    parent.add(tankRim);
+    tankG.add(tankRim);
 
     addShadowDisc(parent, 1.75, 1.75, true);
 
@@ -1265,60 +1290,65 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
       );
       coral.position.set(Math.cos(a) * 0.96, 0.78, Math.sin(a) * 0.96);
       coral.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.18;
-      parent.add(coral);
+      tankG.add(coral);
     }
+    parent.add(tankG);
 
-    // Realistic Loggerhead Sea Turtle (蠵龜) with High-Contrast Raised Scutes, Dark Seam Grooves,
-    // Tapered Hydrofoil Flippers, and Sculpted Beaked Head!
+    // Realistic Loggerhead Sea Turtle (蠵龜) with Full-Dome Scute Mosaic + Raised 3D Plates & Near-Black Seams!
     const turtle = new THREE.Group();
     turtle.position.set(0, 1.46, 0);
     turtle.rotation.y = Math.PI / 2;
 
-    // Dark charcoal-brown recessed seam carapace base so gaps between raised scutes read clearly!
-    const carapaceBase = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 10), turtleSeamBaseMat);
-    carapaceBase.scale.set(0.92, 0.38, 1.18);
+    // Domed carapace textured with full-dome polygonal scute mosaic (near-black seams down front & sides!)
+    const carapaceBase = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 14), turtleSeamBaseMat);
+    carapaceBase.scale.set(0.94, 0.4, 1.2);
     carapaceBase.castShadow = true;
     turtle.add(carapaceBase);
 
-    const plastron = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.46, 0.42, 0.08, 12),
-      new THREE.MeshStandardMaterial({ color: 0xe2cc94, roughness: 0.75 })
-    );
-    plastron.scale.set(0.94, 1, 1.2);
-    plastron.position.y = -0.14;
-    turtle.add(plastron);
+    // Proudly raised 3D domed hexagonal scute plates with dark bevel rim bases (top + front slope + side slopes!)
+    const scuteRimGeo = new THREE.CylinderGeometry(0.145, 0.165, 0.055, 6);
+    const scuteTopGeo = new THREE.CylinderGeometry(0.085, 0.135, 0.068, 6);
+    function addRaisedScute(sx, sy, sz, rx, rz, scaleX, scaleZ, matIdx) {
+      const sg = new THREE.Group();
+      sg.position.set(sx, sy, sz);
+      sg.rotation.set(rx, 0, rz);
+      sg.scale.set(scaleX, 1, scaleZ);
+      const darkRim = new THREE.Mesh(scuteRimGeo, socketDarkMat);
+      darkRim.position.y = -0.008;
+      const plate = new THREE.Mesh(scuteTopGeo, turtleScuteMats[matIdx % 3]);
+      plate.position.y = 0.014;
+      plate.castShadow = true;
+      sg.add(darkRim, plate);
+      turtle.add(sg);
+    }
 
-    // Proudly raised beveled hexagonal scute plates with clear dark seam channels & 3-tone variation!
-    const scuteGeo = new THREE.CylinderGeometry(0.11, 0.165, 0.075, 6);
-    // 5 central vertebral scutes along spine
+    // 5 central vertebral scutes along spine (including pronounced front-sloping nuchal plate!)
     for (let i = 0; i < 5; i++) {
       const t = (i - 2) / 2;
-      const sc = new THREE.Mesh(scuteGeo, turtleScuteMats[i % 3]);
-      sc.scale.set(1.0 - Math.abs(t) * 0.16, 1.0, 1.04);
-      sc.position.set(0, 0.24 - Math.abs(t) * 0.065, t * 0.43);
-      sc.rotation.x = t * 0.34;
-      sc.castShadow = true;
-      turtle.add(sc);
+      addRaisedScute(0, 0.23 - Math.abs(t) * 0.068, t * 0.45, t * 0.42, 0, 1.0 - Math.abs(t) * 0.15, 1.02, i);
     }
-    // 8 lateral costal scutes flanking vertebral plates (clearly separated by dark seam gaps!)
+    // 8 lateral costal scutes extending clearly down the sides & front slopes of the dome!
     for (const side of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
         const t = (i - 1.5) / 1.5;
-        const sc = new THREE.Mesh(scuteGeo, turtleScuteMats[(i + (side > 0 ? 1 : 2)) % 3]);
-        sc.scale.set(1.02 - Math.abs(t) * 0.16, 0.95, 0.98);
-        sc.position.set(side * (0.31 - Math.abs(t) * 0.05), 0.175 - Math.abs(t) * 0.05, t * 0.4);
-        sc.rotation.z = -side * 0.52;
-        sc.rotation.x = t * 0.24;
-        sc.castShadow = true;
-        turtle.add(sc);
+        addRaisedScute(
+          side * (0.34 - Math.abs(t) * 0.055),
+          0.155 - Math.abs(t) * 0.052,
+          t * 0.41,
+          t * 0.28,
+          -side * 0.64,
+          1.0 - Math.abs(t) * 0.16,
+          0.98,
+          i + (side > 0 ? 1 : 2)
+        );
       }
     }
-    // 14 distinct beveled marginal rim plates ringing the dark seam border
-    const margGeo = new THREE.BoxGeometry(0.115, 0.055, 0.105);
+    // 14 distinct beveled marginal rim plates with dark seam gaps around lower shell edge
+    const margGeo = new THREE.BoxGeometry(0.11, 0.06, 0.1);
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
       const mg = new THREE.Mesh(margGeo, turtleScuteMats[i % 3]);
-      mg.position.set(Math.sin(a) * 0.54, -0.015, Math.cos(a) * 0.68);
+      mg.position.set(Math.sin(a) * 0.55, -0.01, Math.cos(a) * 0.7);
       mg.rotation.y = a;
       turtle.add(mg);
     }
@@ -1645,7 +1675,9 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   }
 
   function buildHibiscusFlower(parent, ex) {
-    // Terracotta botanical planter + textured organic soil
+    // Terracotta botanical planter + textured organic soil (marked isPedestal so coreBox = flower & foliage!)
+    const planterG = new THREE.Group();
+    planterG.userData.isPedestal = true;
     const planter = new THREE.Mesh(
       new THREE.CylinderGeometry(1.32, 1.42, 0.68, 20),
       new THREE.MeshStandardMaterial({ color: 0xb96844, roughness: 0.84 })
@@ -1653,12 +1685,13 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     planter.position.y = 0.34;
     planter.castShadow = true;
     planter.receiveShadow = true;
-    parent.add(planter);
+    planterG.add(planter);
 
     const soilGeo = displaceRockyGeometry(new THREE.CylinderGeometry(1.22, 1.22, 0.09, 16, 2), 0.02, 6.0, 5.2);
     const soil = new THREE.Mesh(soilGeo, new THREE.MeshStandardMaterial({ color: 0x4d3624, map: stoneTex.map, roughness: 0.95 }));
     soil.position.y = 0.68;
-    parent.add(soil);
+    planterG.add(soil);
+    parent.add(planterG);
     addShadowDisc(parent, 1.55, 1.55, true);
 
     // Woody stem + veined serrated foliage collar
@@ -2271,17 +2304,23 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     scene.add(group);
     group.updateMatrixWorld(true);
 
-    // Compute real world-space Box3 for the exhibit (sculpture + pedestal) and its sign board separately
+    // Compute real world-space Box3 separately for:
+    //  - exhibitBoxes (whole exhibit + pedestal, excluding board/shadow/beacon)
+    //  - coreBoxes (ONLY the core specimen/fossil/animal/plant, excluding pedestal/rock slab/board)
+    //  - boardBoxes (lectern sign board only)
     const exBox = new THREE.Box3();
+    const coreBox = new THREE.Box3();
     const bdBox = new THREE.Box3();
     group.traverse((child) => {
       if (!child.isMesh || child.userData.isShadow) return;
       let isBoard = false;
       let isBeacon = false;
+      let isPedestal = false;
       let cur = child;
       while (cur && cur !== group) {
         if (cur.userData.isBoard) isBoard = true;
         if (cur.userData.isBeacon) isBeacon = true;
+        if (cur.userData.isPedestal) isPedestal = true;
         cur = cur.parent;
       }
       if (isBeacon) return;
@@ -2290,9 +2329,12 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
         bdBox.union(meshBox);
       } else {
         exBox.union(meshBox);
+        if (!isPedestal) coreBox.union(meshBox);
       }
     });
     if (!exBox.isEmpty()) exhibitBoxes.set(ex.id, exBox);
+    if (!coreBox.isEmpty()) coreBoxes.set(ex.id, coreBox);
+    else if (!exBox.isEmpty()) coreBoxes.set(ex.id, exBox.clone());
     if (!bdBox.isEmpty()) boardBoxes.set(ex.id, bdBox);
 
     colliders.push({
@@ -2321,6 +2363,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     interactables,
     boardPositions,
     exhibitBoxes,
+    coreBoxes,
     boardBoxes,
     update,
     setExhibitCollectedVisual

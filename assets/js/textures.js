@@ -214,48 +214,57 @@ export function makeBoneTextures() {
   c.height = 512;
   const ctx = c.getContext('2d');
 
-  // Warm antique fossil-ivory base
-  ctx.fillStyle = '#e5d4b2';
+  // Warm aged-ivory fossil bone base
+  ctx.fillStyle = '#e0cca4';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Large bold mineral-stained blotches (ochre/raw-umber fossil patina visible at distance!)
-  for (let i = 0; i < 48; i++) {
+  // Subtle darker mineralized weathering near bone ends (top & bottom of UV)
+  const endGrad = ctx.createLinearGradient(0, 0, 0, 512);
+  endGrad.addColorStop(0, 'rgba(72, 46, 20, 0.56)');
+  endGrad.addColorStop(0.22, 'rgba(92, 62, 30, 0.08)');
+  endGrad.addColorStop(0.78, 'rgba(92, 62, 30, 0.08)');
+  endGrad.addColorStop(1, 'rgba(72, 46, 20, 0.56)');
+  ctx.fillStyle = endGrad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Bold high-contrast mineral-stained blotches (ochre/sepia/raw-umber patina readable from 7m!)
+  for (let i = 0; i < 62; i++) {
     const x = rng() * 512;
     const y = rng() * 512;
-    const r = 28 + rng() * 68;
+    const r = 30 + rng() * 76;
     const g = ctx.createRadialGradient(x, y, 4, x, y, r);
     const kind = rng();
     if (kind < 0.45) {
-      g.addColorStop(0, 'rgba(118, 82, 42, 0.52)');
-      g.addColorStop(0.55, 'rgba(138, 100, 54, 0.24)');
-      g.addColorStop(1, 'rgba(138, 100, 54, 0)');
+      g.addColorStop(0, 'rgba(92, 58, 24, 0.68)');
+      g.addColorStop(0.55, 'rgba(116, 78, 36, 0.34)');
+      g.addColorStop(1, 'rgba(116, 78, 36, 0)');
     } else if (kind < 0.78) {
-      g.addColorStop(0, 'rgba(78, 58, 36, 0.44)');
-      g.addColorStop(0.6, 'rgba(96, 74, 48, 0.18)');
-      g.addColorStop(1, 'rgba(96, 74, 48, 0)');
+      g.addColorStop(0, 'rgba(58, 40, 20, 0.58)');
+      g.addColorStop(0.6, 'rgba(82, 58, 32, 0.24)');
+      g.addColorStop(1, 'rgba(82, 58, 32, 0)');
     } else {
-      g.addColorStop(0, 'rgba(252, 244, 224, 0.50)');
-      g.addColorStop(1, 'rgba(252, 244, 224, 0)');
+      g.addColorStop(0, 'rgba(255, 248, 228, 0.62)');
+      g.addColorStop(1, 'rgba(255, 248, 228, 0)');
     }
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Distinct longitudinal bone-fiber striations
-  for (let i = 0; i < 160; i++) {
+  // Distinct dark-brown longitudinal bone-fiber striations
+  for (let i = 0; i < 190; i++) {
     const x = rng() * 512;
     const y = rng() * 512;
-    ctx.strokeStyle = i % 3 === 0 ? 'rgba(68, 46, 24, 0.48)' : 'rgba(112, 82, 46, 0.36)';
-    ctx.lineWidth = 1.5 + rng() * 2.2;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(54, 34, 14, 0.62)' : 'rgba(98, 68, 34, 0.46)';
+    ctx.lineWidth = 1.8 + rng() * 2.6;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + (rng() - 0.5) * 18, y + 36 + rng() * 68);
+    ctx.lineTo(x + (rng() - 0.5) * 18, y + 36 + rng() * 72);
     ctx.stroke();
   }
 
   // Crisp fossil mineralization cracks
-  ctx.strokeStyle = 'rgba(54, 36, 18, 0.65)';
-  ctx.lineWidth = 2.0;
+  ctx.strokeStyle = 'rgba(40, 24, 10, 0.8)';
+  ctx.lineWidth = 2.6;
   for (let i = 0; i < 18; i++) {
     let x = rng() * 512;
     let y = rng() * 512;
@@ -547,6 +556,110 @@ export function makeTurtleScuteTextures() {
   };
 }
 
+// 5b. Full-Dome Carapace Scute Mosaic Texture (near-black seams + distinct per-plate tones wrapping all the way down front & sides!)
+export function makeCarapaceMosaicTextures() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const b = document.createElement('canvas');
+  b.width = 512;
+  b.height = 512;
+  const bctx = b.getContext('2d');
+
+  // Near-black recessed seam background
+  ctx.fillStyle = '#120a04';
+  ctx.fillRect(0, 0, 512, 512);
+  bctx.fillStyle = '#141414';
+  bctx.fillRect(0, 0, 512, 512);
+
+  // Draw distinct staggered rows of polygonal hexagonal scute plates wrapping top, front, and sides of sphere UV!
+  const palettes = [
+    ['#eab45e', '#b56028', '#523014'], // warm amber-chestnut
+    ['#c6be64', '#7a7830', '#3d3c16'], // mottled olive-ochre
+    ['#d98744', '#8f3f1c', '#451d0c'], // rich loggerhead russet
+    ['#e4c078', '#9c6e34', '#4d3518']  // sunlit golden-brown
+  ];
+
+  const rows = 5;
+  const cols = 6;
+  const cellW = 512 / cols;
+  const cellH = 320 / rows; // upper hemisphere + sides (y: 0..320 in sphere UV)
+
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (cellW * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const cx = col * cellW + offset + cellW * 0.5;
+      const cy = r * cellH + cellH * 0.5 + 8;
+      const rx = cellW * 0.44;
+      const ry = cellH * 0.43;
+      const pal = palettes[(r * 3 + col + 8) % palettes.length];
+
+      // Beveled raised hexagonal scute polygon
+      const drawHex = (context, scale = 1.0) => {
+        context.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+          const px = cx + Math.cos(a) * rx * scale;
+          const py = cy + Math.sin(a) * ry * scale;
+          if (k === 0) context.moveTo(px, py);
+          else context.lineTo(px, py);
+        }
+        context.closePath();
+      };
+
+      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(rx, ry));
+      g.addColorStop(0, pal[0]);
+      g.addColorStop(0.55, pal[1]);
+      g.addColorStop(0.92, pal[2]);
+      g.addColorStop(1, '#120a04');
+      drawHex(ctx, 0.94);
+      ctx.fillStyle = g;
+      ctx.fill();
+
+      // Thick near-black seam groove outline between every scute!
+      ctx.strokeStyle = '#120a04';
+      ctx.lineWidth = 8.5;
+      ctx.stroke();
+
+      // Concentric growth-ring highlight inside plate
+      drawHex(ctx, 0.58);
+      ctx.strokeStyle = 'rgba(255, 224, 152, 0.36)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Matching raised bump plate with dark sunken seam groove
+      const bg = bctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(rx, ry));
+      bg.addColorStop(0, '#ffffff');
+      bg.addColorStop(0.75, '#b8b8b8');
+      bg.addColorStop(1, '#101010');
+      drawHex(bctx, 0.92);
+      bctx.fillStyle = bg;
+      bctx.fill();
+      bctx.strokeStyle = '#080808';
+      bctx.lineWidth = 9;
+      bctx.stroke();
+    }
+  }
+
+  // Marginal rim band along lower side edge
+  ctx.fillStyle = '#7c4c24';
+  ctx.fillRect(0, 326, 512, 46);
+  ctx.strokeStyle = '#120a04';
+  ctx.lineWidth = 7;
+  for (let x = 0; x <= 512; x += 36) {
+    ctx.strokeRect(x, 326, 36, 46);
+  }
+  // Pale plastron belly below
+  ctx.fillStyle = '#e5cf95';
+  ctx.fillRect(0, 376, 512, 136);
+
+  return {
+    map: configureTexture(c),
+    bumpMap: configureTexture(b, { srgb: false })
+  };
+}
+
 // 6. High-Contrast Scaly Reptile Skin Texture (turtle head & flippers)
 export function makeTurtleSkinTextures() {
   const rng = mulberry32(5505);
@@ -791,17 +904,18 @@ export function makePineconeScaleTextures() {
   };
 }
 
-// 11. Warm Radial Spotlight Pool Texture (clearly visible warm gallery light pool on floor)
+// 11. Warm Radial Spotlight Pool Texture (clearly visible warm golden museum light pool on floor!)
 export function makeSpotlightPoolTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 126);
-  g.addColorStop(0, 'rgba(255, 244, 198, 0.78)');
-  g.addColorStop(0.38, 'rgba(255, 232, 166, 0.42)');
-  g.addColorStop(0.72, 'rgba(255, 220, 140, 0.14)');
-  g.addColorStop(1, 'rgba(255, 220, 140, 0)');
+  const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 124);
+  g.addColorStop(0, 'rgba(255, 246, 200, 0.95)');
+  g.addColorStop(0.38, 'rgba(255, 232, 162, 0.72)');
+  g.addColorStop(0.68, 'rgba(255, 214, 128, 0.36)');
+  g.addColorStop(0.88, 'rgba(255, 198, 102, 0.12)');
+  g.addColorStop(1, 'rgba(255, 198, 102, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
   return configureTexture(c);
