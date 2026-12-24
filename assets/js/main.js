@@ -259,6 +259,7 @@ let currentObservedId = null;
 let currentTourExhibitId = null;
 let nearestExhibit = null;
 let compFilter = 'all';
+let holdElevatedEyeY = null;
 
 function anyModalOpen() {
   return currentOpenModal !== null;
@@ -359,11 +360,27 @@ function teleportToExhibit(exhibitId) {
   if (!ex) return;
   paperTour.stop('teleport');
   controls.cancelAutoWalk();
-  playerState.pos.set(ex.viewPos.x, MUSEUM_INFO.spawn.y, ex.viewPos.z);
-  const dx = ex.pos.x - ex.viewPos.x;
-  const dz = ex.pos.z - ex.viewPos.z;
-  playerState.yaw = Math.atan2(-dx, -dz);
-  playerState.pitch = -0.06;
+  if (ex.id === 'sea_turtle') {
+    const spot = paperTour._computeShowcaseSpot(ex);
+    playerState.pos.set(spot.x, spot.eyeY, spot.z);
+    playerState.yaw = spot.yaw;
+    playerState.pitch = spot.pitch;
+    paperTour._refineArrivalLive(playerState, ex);
+    holdElevatedEyeY = playerState.pos.y;
+    camera.position.copy(playerState.pos);
+    camera.rotation.set(playerState.pitch, playerState.yaw, 0, 'YXZ');
+    camera.updateMatrixWorld(true);
+    console.log(
+      `[showcase] sea_turtle camPos=(${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}) pitchDeg=${THREE.MathUtils.radToDeg(camera.rotation.x).toFixed(1)}`
+    );
+  } else {
+    holdElevatedEyeY = null;
+    playerState.pos.set(ex.viewPos.x, MUSEUM_INFO.spawn.y, ex.viewPos.z);
+    const dx = ex.pos.x - ex.viewPos.x;
+    const dz = ex.pos.z - ex.viewPos.z;
+    playerState.yaw = Math.atan2(-dx, -dz);
+    playerState.pitch = -0.06;
+  }
   closeAllModals();
   showToast(`已前往「${ex.name}」`);
 }
@@ -654,6 +671,7 @@ $('btn-pause-resume').addEventListener('click', closeAllModals);
 $('btn-pause-restart').addEventListener('click', () => {
   paperTour.stop('restart');
   controls.cancelAutoWalk();
+  holdElevatedEyeY = null;
   playerState.pos.set(MUSEUM_INFO.spawn.x, MUSEUM_INFO.spawn.y, MUSEUM_INFO.spawn.z);
   playerState.yaw = MUSEUM_INFO.spawn.yaw;
   playerState.pitch = MUSEUM_INFO.spawn.pitch;
@@ -726,9 +744,15 @@ function animate(now) {
 
   // Update simulation
   if (!anyModalOpen()) {
+    const prevX = playerState.pos.x;
+    const prevZ = playerState.pos.z;
     controls.update(dt, elapsed);
+    const manualMoved = Math.hypot(playerState.pos.x - prevX, playerState.pos.z - prevZ) > 0.002;
+    if (manualMoved) holdElevatedEyeY = null;
     paperTour.update(dt, elapsed, playerState);
-    if (!paperTour.isActive && Math.abs(playerState.pos.y - MUSEUM_INFO.spawn.y) > 0.002) {
+    if (paperTour.isActive) {
+      holdElevatedEyeY = playerState.pos.y > MUSEUM_INFO.spawn.y + 0.5 ? playerState.pos.y : null;
+    } else if (holdElevatedEyeY === null && Math.abs(playerState.pos.y - MUSEUM_INFO.spawn.y) > 0.002) {
       playerState.pos.y += (MUSEUM_INFO.spawn.y - playerState.pos.y) * Math.min(1, dt * 6.0);
     }
   }

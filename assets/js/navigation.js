@@ -552,15 +552,21 @@ export class PaperPlaneTour {
 
     if (best) return best;
 
-    const fallbackPos = new THREE.Vector3(ex.viewPos.x, ARRIVAL_EYE_Y, ex.viewPos.z);
+    const fallbackDist = Math.hypot(ex.viewPos.x - coreCenter.x, ex.viewPos.z - coreCenter.z) || 1;
+    const fallbackEyeY = this._getShowcaseEyeY(ex, coreCenter, fallbackDist);
+    const fallbackPos = new THREE.Vector3(ex.viewPos.x, fallbackEyeY, ex.viewPos.z);
     const view = this._getExhibitViewingAngles(fallbackPos, ex);
+    const fallbackPitch =
+      ex.id === 'sea_turtle'
+        ? THREE.MathUtils.clamp(Math.atan2(coreCenter.y + 0.04 - fallbackEyeY, fallbackDist), -0.68, 0.38)
+        : view.pitch;
     return {
       x: ex.viewPos.x,
       z: ex.viewPos.z,
-      eyeY: ARRIVAL_EYE_Y,
+      eyeY: fallbackEyeY,
       yaw: view.yaw,
-      pitch: view.pitch,
-      dist: Math.hypot(ex.viewPos.x - ex.pos.x, ex.viewPos.z - ex.pos.z),
+      pitch: fallbackPitch,
+      dist: fallbackDist,
       angleFromFrontDeg: 0,
       overlapNDC: 0
     };
@@ -1128,6 +1134,18 @@ export class PaperPlaneTour {
 
       // Runtime live-camera self-correction: step closer if actual live NDC width < 0.90
       this._refineArrivalLive(playerState, this.targetExhibit);
+
+      // Sync live camera immediately & log verified camera pose for sea_turtle cross-check
+      if (this.camera) {
+        this.camera.position.copy(playerState.pos);
+        this.camera.rotation.set(playerState.pitch, playerState.yaw, 0, 'YXZ');
+        this.camera.updateMatrixWorld(true);
+        if (this.targetExhibit.id === 'sea_turtle') {
+          console.log(
+            `[showcase] sea_turtle camPos=(${this.camera.position.x.toFixed(2)},${this.camera.position.y.toFixed(2)},${this.camera.position.z.toFixed(2)}) pitchDeg=${THREE.MathUtils.radToDeg(this.camera.rotation.x).toFixed(1)}`
+          );
+        }
+      }
 
       const parked = this._getParkedPlanePos(this.targetExhibit, 0, this.arrivalSpot);
       this.planePos.copy(parked);
