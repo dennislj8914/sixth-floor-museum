@@ -556,103 +556,212 @@ export function makeTurtleScuteTextures() {
   };
 }
 
-// 5b. Full-Dome Carapace Scute Mosaic Texture (near-black seams + distinct per-plate tones wrapping all the way down front & sides!)
+// 5b. High-Resolution (1024x1024) Anatomical NOAA Loggerhead Carapace Texture (planar top-down UV)
+// Exact anatomy: 5 central vertebral scutes in a row, 5 pairs of lateral costal scutes,
+// and a complete outer ring of marginal scutes with crisp near-black seams & radiating growth lines.
 export function makeCarapaceMosaicTextures() {
+  const S = 1024;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
+  c.width = S;
+  c.height = S;
   const ctx = c.getContext('2d');
+
   const b = document.createElement('canvas');
-  b.width = 512;
-  b.height = 512;
+  b.width = S;
+  b.height = S;
   const bctx = b.getContext('2d');
 
-  // Near-black recessed seam background
-  ctx.fillStyle = '#120a04';
-  ctx.fillRect(0, 0, 512, 512);
-  bctx.fillStyle = '#141414';
-  bctx.fillRect(0, 0, 512, 512);
+  // Near-black deep recessed seam background
+  ctx.fillStyle = '#110804';
+  ctx.fillRect(0, 0, S, S);
+  bctx.fillStyle = '#0e0e0e';
+  bctx.fillRect(0, 0, S, S);
 
-  // Draw distinct staggered rows of polygonal hexagonal scute plates wrapping top, front, and sides of sphere UV!
-  const palettes = [
-    ['#eab45e', '#b56028', '#523014'], // warm amber-chestnut
-    ['#c6be64', '#7a7830', '#3d3c16'], // mottled olive-ochre
-    ['#d98744', '#8f3f1c', '#451d0c'], // rich loggerhead russet
-    ['#e4c078', '#9c6e34', '#4d3518']  // sunlit golden-brown
+  const cx = S * 0.5;
+  const cy = S * 0.5;
+  // Oval shell boundary (u = X left-right, v = Z tail-to-head; canvas y=0 is front/head, y=S is rear/tail)
+  const shellRx = S * 0.48;
+  const shellRy = S * 0.485;
+
+  const scutePalettes = [
+    ['#d9843b', '#b55622', '#702d0f'], // warm loggerhead reddish-amber
+    ['#cc7330', '#9f471a', '#5f250c'], // rich chestnut-amber
+    ['#de9545', '#b96426', '#763612'], // golden-amber brown
+    ['#c56a2c', '#964218', '#59230b']  // deep burnt-sienna
   ];
 
-  const rows = 5;
-  const cols = 6;
-  const cellW = 512 / cols;
-  const cellH = 320 / rows; // upper hemisphere + sides (y: 0..320 in sphere UV)
+  function drawAnatomicalScute(pts, pal, seedIdx) {
+    // Compute polygon centroid for radiating streaks & growth-ring center
+    let gx = 0, gy = 0;
+    for (const [px, py] of pts) {
+      gx += px;
+      gy += py;
+    }
+    gx /= pts.length;
+    gy /= pts.length;
 
-  for (let r = 0; r < rows; r++) {
-    const offset = (r % 2) * (cellW * 0.5);
-    for (let col = -1; col <= cols; col++) {
-      const cx = col * cellW + offset + cellW * 0.5;
-      const cy = r * cellH + cellH * 0.5 + 8;
-      const rx = cellW * 0.44;
-      const ry = cellH * 0.43;
-      const pal = palettes[(r * 3 + col + 8) % palettes.length];
+    let maxR = 1;
+    for (const [px, py] of pts) {
+      const d = Math.hypot(px - gx, py - gy);
+      if (d > maxR) maxR = d;
+    }
 
-      // Beveled raised hexagonal scute polygon
-      const drawHex = (context, scale = 1.0) => {
-        context.beginPath();
-        for (let k = 0; k < 6; k++) {
-          const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
-          const px = cx + Math.cos(a) * rx * scale;
-          const py = cy + Math.sin(a) * ry * scale;
-          if (k === 0) context.moveTo(px, py);
-          else context.lineTo(px, py);
-        }
-        context.closePath();
-      };
+    const tracePoly = (context, shrink = 1.0) => {
+      context.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const px = gx + (pts[i][0] - gx) * shrink;
+        const py = gy + (pts[i][1] - gy) * shrink;
+        if (i === 0) context.moveTo(px, py);
+        else context.lineTo(px, py);
+      }
+      context.closePath();
+    };
 
-      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(rx, ry));
-      g.addColorStop(0, pal[0]);
-      g.addColorStop(0.55, pal[1]);
-      g.addColorStop(0.92, pal[2]);
-      g.addColorStop(1, '#120a04');
-      drawHex(ctx, 0.94);
-      ctx.fillStyle = g;
-      ctx.fill();
+    // Clip to scute interior for radiating keratin streaks & concentric growth rings
+    ctx.save();
+    tracePoly(ctx, 0.96);
+    const grad = ctx.createRadialGradient(gx, gy, maxR * 0.06, gx, gy, maxR * 1.05);
+    grad.addColorStop(0, pal[0]);
+    grad.addColorStop(0.58, pal[1]);
+    grad.addColorStop(0.95, pal[2]);
+    grad.addColorStop(1, '#1a0c05');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.clip();
 
-      // Thick near-black seam groove outline between every scute!
-      ctx.strokeStyle = '#120a04';
-      ctx.lineWidth = 8.5;
+    // Fine radiating streaks from scute growth centre
+    for (let k = 0; k < 28; k++) {
+      const a = (k / 28) * Math.PI * 2 + seedIdx * 0.17;
+      ctx.strokeStyle = k % 2 === 0 ? 'rgba(252, 204, 126, 0.34)' : 'rgba(52, 20, 6, 0.34)';
+      ctx.lineWidth = k % 3 === 0 ? 4.5 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx + Math.cos(a) * maxR * 1.1, gy + Math.sin(a) * maxR * 1.1);
       ctx.stroke();
+    }
 
-      // Concentric growth-ring highlight inside plate
-      drawHex(ctx, 0.58);
-      ctx.strokeStyle = 'rgba(255, 224, 152, 0.36)';
-      ctx.lineWidth = 2.2;
+    // Concentric keratin growth lines following polygon contour
+    for (const ring of [0.76, 0.56, 0.36]) {
+      tracePoly(ctx, ring);
+      ctx.strokeStyle = ring === 0.56 ? 'rgba(255, 218, 150, 0.30)' : 'rgba(42, 16, 6, 0.38)';
+      ctx.lineWidth = 3.0;
       ctx.stroke();
+    }
+    ctx.restore();
 
-      // Matching raised bump plate with dark sunken seam groove
-      const bg = bctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(rx, ry));
-      bg.addColorStop(0, '#ffffff');
-      bg.addColorStop(0.75, '#b8b8b8');
-      bg.addColorStop(1, '#101010');
-      drawHex(bctx, 0.92);
-      bctx.fillStyle = bg;
-      bctx.fill();
-      bctx.strokeStyle = '#080808';
-      bctx.lineWidth = 9;
-      bctx.stroke();
+    // Crisp near-black seam border around every single scute plate!
+    tracePoly(ctx, 0.97);
+    ctx.strokeStyle = '#110804';
+    ctx.lineWidth = 14;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // Matching raised bump plate + deep carved seam groove
+    tracePoly(bctx, 0.94);
+    const bGrad = bctx.createRadialGradient(gx, gy, maxR * 0.08, gx, gy, maxR);
+    bGrad.addColorStop(0, '#ffffff');
+    bGrad.addColorStop(0.75, '#c0c0c0');
+    bGrad.addColorStop(1, '#262626');
+    bctx.fillStyle = bGrad;
+    bctx.fill();
+    bctx.strokeStyle = '#050505';
+    bctx.lineWidth = 16;
+    bctx.lineJoin = 'round';
+    bctx.stroke();
+  }
+
+  // Helper point on outer/inner oval rings (angle 0 = front/head top of canvas, clockwise)
+  const ovalPt = (ang, rx, ry) => [cx + Math.sin(ang) * rx, cy - Math.cos(ang) * ry];
+
+  // 1. Complete Ring of 24 Marginal Scutes (including front nuchal plate & rear supracaudals)
+  const marginalCount = 24;
+  const innerRx = shellRx * 0.82;
+  const innerRy = shellRy * 0.84;
+  for (let i = 0; i < marginalCount; i++) {
+    const a0 = ((i - 0.5) / marginalCount) * Math.PI * 2;
+    const a1 = ((i + 0.5) / marginalCount) * Math.PI * 2;
+    const am = (a0 + a1) * 0.5;
+    const pts = [
+      ovalPt(a0, innerRx, innerRy),
+      ovalPt(a0, shellRx * 1.03, shellRy * 1.03),
+      ovalPt(am, shellRx * 1.04, shellRy * 1.04),
+      ovalPt(a1, shellRx * 1.03, shellRy * 1.03),
+      ovalPt(a1, innerRx, innerRy)
+    ];
+    drawAnatomicalScute(pts, scutePalettes[(i + 1) % scutePalettes.length], i + 30);
+  }
+
+  // 2. Define 6 longitudinal stations along midline (front -> rear) for 5 Vertebral & 5 pairs of Costal scutes
+  // Stations y0..y5 span inside the marginal inner oval (from y = cy - innerRy to cy + innerRy)
+  const vYs = [
+    cy - innerRy * 0.96, // front of V1 (meets nuchal)
+    cy - innerRy * 0.60, // V1/V2 seam
+    cy - innerRy * 0.20, // V2/V3 seam
+    cy + innerRy * 0.20, // V3/V4 seam
+    cy + innerRy * 0.60, // V4/V5 seam
+    cy + innerRy * 0.96  // rear of V5 (meets supracaudals)
+  ];
+  // Half-width of central vertebral column at each seam & mid-hexagon pinch
+  const vHalfW = [
+    innerRx * 0.30, // front V1
+    innerRx * 0.32, // V1/V2
+    innerRx * 0.35, // V2/V3 (widest mid-carapace)
+    innerRx * 0.34, // V3/V4
+    innerRx * 0.30, // V4/V5
+    innerRx * 0.24  // rear V5
+  ];
+
+  // Outer costal boundary X at any canvas Y (follows inner marginal oval smoothly all the way down sides!)
+  const ovalXAtY = (y) => {
+    const ny = Math.max(-0.98, Math.min(0.98, (y - cy) / innerRy));
+    return innerRx * Math.sqrt(Math.max(0.02, 1 - ny * ny));
+  };
+
+  // 2a. Draw 5 pairs of Costal Scutes (C1-C5 Left & Right) sweeping down both dome sides!
+  for (let i = 0; i < 5; i++) {
+    const yTop = vYs[i];
+    const yBot = vYs[i + 1];
+    const yMid = (yTop + yBot) * 0.5;
+    const inTop = vHalfW[i];
+    const inBot = vHalfW[i + 1];
+    const inMid = Math.max(inTop, inBot) + innerRx * 0.06; // hexagonal interlock vertex!
+
+    const outTop = ovalXAtY(yTop);
+    const outMid = ovalXAtY(yMid);
+    const outBot = ovalXAtY(yBot);
+
+    for (const side of [-1, 1]) {
+      const pts = [
+        [cx + side * inTop, yTop],
+        [cx + side * outTop, yTop],
+        [cx + side * outMid, yMid],
+        [cx + side * outBot, yBot],
+        [cx + side * inBot, yBot],
+        [cx + side * inMid, yMid]
+      ];
+      drawAnatomicalScute(pts, scutePalettes[(i + (side > 0 ? 1 : 2)) % scutePalettes.length], i * 2 + (side > 0 ? 10 : 20));
     }
   }
 
-  // Marginal rim band along lower side edge
-  ctx.fillStyle = '#7c4c24';
-  ctx.fillRect(0, 326, 512, 46);
-  ctx.strokeStyle = '#120a04';
-  ctx.lineWidth = 7;
-  for (let x = 0; x <= 512; x += 36) {
-    ctx.strokeRect(x, 326, 36, 46);
+  // 2b. Draw 5 Central Vertebral Scutes (V1-V5) cleanly in a midline row!
+  for (let i = 0; i < 5; i++) {
+    const yTop = vYs[i];
+    const yBot = vYs[i + 1];
+    const yMid = (yTop + yBot) * 0.5;
+    const wTop = vHalfW[i];
+    const wBot = vHalfW[i + 1];
+    const wMid = Math.max(wTop, wBot) + innerRx * 0.06;
+
+    const pts = [
+      [cx - wTop, yTop],
+      [cx + wTop, yTop],
+      [cx + wMid, yMid],
+      [cx + wBot, yBot],
+      [cx - wBot, yBot],
+      [cx - wMid, yMid]
+    ];
+    drawAnatomicalScute(pts, scutePalettes[i % scutePalettes.length], i);
   }
-  // Pale plastron belly below
-  ctx.fillStyle = '#e5cf95';
-  ctx.fillRect(0, 376, 512, 136);
 
   return {
     map: configureTexture(c),
@@ -660,43 +769,62 @@ export function makeCarapaceMosaicTextures() {
   };
 }
 
-// 6. High-Contrast Scaly Reptile Skin Texture (turtle head & flippers)
+// 6. Tan Loggerhead Reptile Skin with Reticulated Scale Pattern (per NOAA reference!)
 export function makeTurtleSkinTextures() {
   const rng = mulberry32(5505);
+  const S = 512;
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = S;
+  c.height = S;
   const ctx = c.getContext('2d');
   const b = document.createElement('canvas');
-  b.width = 256;
-  b.height = 256;
+  b.width = S;
+  b.height = S;
   const bctx = b.getContext('2d');
 
-  // Dark skin crease background between scales
-  ctx.fillStyle = '#4a331c';
-  ctx.fillRect(0, 0, 256, 256);
-  bctx.fillStyle = '#303030';
-  bctx.fillRect(0, 0, 256, 256);
+  // Pale sandy-tan skin base (reticulated pale grooves between darker tan/brown scales)
+  ctx.fillStyle = '#dec496';
+  ctx.fillRect(0, 0, S, S);
+  bctx.fillStyle = '#404040';
+  bctx.fillRect(0, 0, S, S);
 
-  // Bold contrasting olive-tan & chestnut leather scales with dark seam grooves
-  const step = 28;
-  for (let y = 0; y < 256; y += step) {
-    for (let x = 0; x < 256; x += step) {
-      const ox = x + ((y / step) % 2) * (step / 2) + (rng() - 0.5) * 4;
-      const oy = y + (rng() - 0.5) * 4;
-      const r = 9.5 + rng() * 3.5;
-      const pick = rng();
-      ctx.fillStyle = pick < 0.35 ? '#7c552b' : pick < 0.7 ? '#c29f62' : '#96874a';
-      ctx.beginPath();
-      ctx.arc(ox, oy, r, 0, Math.PI * 2);
+  // Irregular polygonal reticulated scales (warm tan-brown centres separated by crisp pale-tan web!)
+  const cols = 10;
+  const rows = 10;
+  const cellW = S / cols;
+  const cellH = S / rows;
+
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      const px = (col + 0.5 + (r % 2) * 0.35 + (rng() - 0.5) * 0.25) * cellW;
+      const py = (r + 0.5 + (rng() - 0.5) * 0.25) * cellH;
+      const rad = cellW * (0.34 + rng() * 0.1);
+      const sides = 5 + (Math.floor(rng() * 2));
+
+      const traceScale = (context, sc = 1.0) => {
+        context.beginPath();
+        for (let k = 0; k < sides; k++) {
+          const a = (k / sides) * Math.PI * 2 + rng() * 0.18;
+          const vx = px + Math.cos(a) * rad * sc;
+          const vy = py + Math.sin(a) * rad * sc;
+          if (k === 0) context.moveTo(vx, vy);
+          else context.lineTo(vx, vy);
+        }
+        context.closePath();
+      };
+
+      // Warm chestnut-tan polygonal scale plate
+      const tone = rng();
+      ctx.fillStyle = tone < 0.35 ? '#9c6e3d' : tone < 0.72 ? '#b3844e' : '#85592f';
+      traceScale(ctx, 1.0);
       ctx.fill();
-      ctx.strokeStyle = '#33200f';
-      ctx.lineWidth = 2.6;
+      // Subtle darker scale edge + crisp pale tan reticulated groove around it
+      ctx.strokeStyle = '#5e3d1e';
+      ctx.lineWidth = 2.4;
       ctx.stroke();
 
-      bctx.fillStyle = '#e5e5e5';
-      bctx.beginPath();
-      bctx.arc(ox, oy, r - 1.5, 0, Math.PI * 2);
+      bctx.fillStyle = '#dcdcdc';
+      traceScale(bctx, 0.94);
       bctx.fill();
     }
   }

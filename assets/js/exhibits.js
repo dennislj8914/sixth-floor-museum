@@ -128,51 +128,47 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     metalness: 0.08
   });
 
-  // Sea Life & Aquarium Materials (full-dome scute mosaic + 3 per-scute colour variations)
+  // Sea Life & Aquarium Materials (anatomical 1024px NOAA carapace mosaic + warm loggerhead keratin plates)
   const turtleSeamBaseMat = new THREE.MeshStandardMaterial({
     map: carapaceMosaicTex.map,
     bumpMap: carapaceMosaicTex.bumpMap,
-    bumpScale: 0.068,
-    roughness: 0.62,
-    metalness: 0.04
+    bumpScale: 0.088,
+    roughness: 0.52,
+    metalness: 0.05
   });
   const turtleScuteMats = [
     new THREE.MeshStandardMaterial({
-      color: 0xd6904a,
-      map: turtleScuteTex.map,
+      color: 0xd47d38,
       bumpMap: turtleScuteTex.bumpMap,
-      bumpScale: 0.045,
-      roughness: 0.56,
+      bumpScale: 0.042,
+      roughness: 0.5,
+      metalness: 0.06
+    }),
+    new THREE.MeshStandardMaterial({
+      color: 0xb85c24,
+      bumpMap: turtleScuteTex.bumpMap,
+      bumpScale: 0.042,
+      roughness: 0.54,
       metalness: 0.05
     }),
     new THREE.MeshStandardMaterial({
-      color: 0x99914c,
-      map: turtleScuteTex.map,
+      color: 0xc86c2e,
       bumpMap: turtleScuteTex.bumpMap,
-      bumpScale: 0.045,
-      roughness: 0.62,
-      metalness: 0.04
-    }),
-    new THREE.MeshStandardMaterial({
-      color: 0xb36634,
-      map: turtleScuteTex.map,
-      bumpMap: turtleScuteTex.bumpMap,
-      bumpScale: 0.045,
-      roughness: 0.54,
-      metalness: 0.06
+      bumpScale: 0.042,
+      roughness: 0.52,
+      metalness: 0.05
     })
   ];
   const turtleRimMat = new THREE.MeshStandardMaterial({
-    color: 0xb87e42,
-    map: turtleScuteTex.map,
+    color: 0xb3642b,
     bumpMap: turtleScuteTex.bumpMap,
     bumpScale: 0.032,
-    roughness: 0.6
+    roughness: 0.58
   });
   const turtleSkinMat = new THREE.MeshStandardMaterial({
     map: turtleSkinTex.map,
     bumpMap: turtleSkinTex.bumpMap,
-    bumpScale: 0.042,
+    bumpScale: 0.048,
     roughness: 0.78
   });
   const waterVolumeMat = new THREE.MeshPhysicalMaterial({
@@ -898,93 +894,211 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   function buildIchthyosaur(parent, ex) {
     const topY = addStandardPedestal(parent, 3.0, 0.78, 1.9, false, 0, true);
     const g = new THREE.Group();
-    g.position.set(0, topY + 0.45, 0);
+    g.position.set(0, topY + 0.56, 0);
     g.rotation.y = -0.45;
 
-    // Uneven vertex-displaced sedimentary rock fossil matrix bed (marked isPedestal so coreBox = fossil skeleton only!)
-    const slabGeo = displaceRockyGeometry(new THREE.BoxGeometry(2.68, 0.28, 1.38, 10, 2, 6), 0.025, 4.2, 7.1);
-    const matrix = new THREE.Mesh(slabGeo, rockMat);
-    matrix.position.y = -0.32;
+    // Museum inclined easel mount (tilted back ~26 deg so the relief fossil faces visitors directly!)
+    const easel = new THREE.Group();
+    easel.rotation.x = -0.46;
+    g.add(easel);
+
+    // Subtle brass & dark-wood easel cradles on pedestal top (marked isPedestal)
+    const cradleG = new THREE.Group();
+    cradleG.userData.isPedestal = true;
+    for (const sx of [-0.92, 0.92]) {
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.42), woodPedestalMat);
+      stand.position.set(sx, -0.31, -0.08);
+      stand.castShadow = true;
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.14), brassMat);
+      lip.position.set(sx, -0.49, 0.34);
+      cradleG.add(stand, lip);
+    }
+    g.add(cradleG);
+
+    // Dark charcoal-slate fossil matrix slab for dramatic contrast against light-beige fossil bones
+    const ichthyoSlateMat = new THREE.MeshStandardMaterial({
+      color: 0x2b3038,
+      bumpMap: stoneTex.bumpMap,
+      bumpScale: 0.048,
+      roughness: 0.94,
+      metalness: 0.03
+    });
+    const slabGeo = displaceRockyGeometry(new THREE.BoxGeometry(2.94, 1.06, 0.18, 12, 5, 2), 0.018, 4.4, 7.1);
+    const matrix = new THREE.Mesh(slabGeo, ichthyoSlateMat);
+    matrix.position.set(0.04, -0.02, -0.02);
     matrix.receiveShadow = true;
+    matrix.castShadow = true;
     matrix.userData.isPedestal = true;
-    g.add(matrix);
+    easel.add(matrix);
 
-    // 22 articulated vertebrae curving gracefully into downward tail bend (true Ichthyosaur anatomy!)
-    const vertSpecs = [];
-    for (let i = 0; i < 22; i++) {
-      const t = i / 21;
-      const x = -1.16 + t * 2.1;
-      const tailBend = i < 5 ? -(5 - i) * 0.045 : 0;
-      const y = -0.02 + Math.sin(t * Math.PI) * 0.14 + tailBend;
-      const s = 0.45 + Math.sin(t * Math.PI) * 0.65;
-      vertSpecs.push({ x, y, z: 0, rz: Math.PI / 2, r: 0.068 * s, len: 0.085, spineH: 0.1 * s });
-    }
-    addInstancedVertebrae(g, vertSpecs);
+    // High-contrast light-beige fossil relief bone materials (pop sharply off the dark charcoal slate!)
+    const ichthyoBoneMat = new THREE.MeshStandardMaterial({
+      color: 0xf7edd5,
+      map: boneTex.map,
+      bumpMap: boneTex.bumpMap,
+      bumpScale: 0.06,
+      roughness: 0.82,
+      metalness: 0.04
+    });
+    const ichthyoBoneAccentMat = new THREE.MeshStandardMaterial({
+      color: 0xdcc498,
+      map: boneTex.map,
+      bumpMap: boneTex.bumpMap,
+      bumpScale: 0.07,
+      roughness: 0.86,
+      metalness: 0.04
+    });
+    const toothIvoryMat = new THREE.MeshStandardMaterial({
+      color: 0xfff8e6,
+      roughness: 0.42,
+      metalness: 0.05
+    });
 
-    // 11 pairs of slender curved ribs splayed across the rock matrix
-    const ribGeo = new THREE.TorusGeometry(1, 0.055, 5, 10, Math.PI * 0.85);
-    for (let i = 0; i < 11; i++) {
-      const t = i / 10;
-      const x = -0.35 + t * 1.1;
-      const ribR = 0.2 + Math.sin(t * Math.PI) * 0.22;
-      for (const side of [-1, 1]) {
-        const rib = new THREE.Mesh(ribGeo, boneMat);
-        rib.scale.set(ribR * 0.75, ribR, ribR);
-        rib.position.set(x, 0.03, side * 0.04);
-        rib.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
-        rib.rotation.x = side * 0.35;
-        g.add(rib);
+    // 24 articulated spine vertebrae in crisp relief along +Z face of slab, bending downward into tail fluke!
+    const vertGeo = new THREE.CylinderGeometry(0.044, 0.044, 0.068, 8);
+    const spineGeo = new THREE.BoxGeometry(0.024, 0.095, 0.034);
+    for (let i = 0; i < 24; i++) {
+      const t = i / 23;
+      const x = -1.26 + t * 1.84;
+      const tailBend = i < 7 ? -Math.pow((7 - i) / 7, 1.55) * 0.38 : 0;
+      const y = 0.08 + Math.sin(t * Math.PI) * 0.14 + tailBend;
+      const s = 0.42 + Math.sin(t * Math.PI) * 0.68;
+
+      const vMesh = new THREE.Mesh(vertGeo, i % 3 === 0 ? ichthyoBoneAccentMat : ichthyoBoneMat);
+      vMesh.position.set(x, y, 0.115);
+      vMesh.rotation.z = Math.PI / 2 + (i < 7 ? 0.42 : 0);
+      vMesh.scale.set(s, 1.0, s * 0.85);
+      vMesh.castShadow = true;
+      easel.add(vMesh);
+
+      const nSpine = new THREE.Mesh(spineGeo, ichthyoBoneAccentMat);
+      nSpine.position.set(x - 0.01, y + 0.062 * s, 0.105);
+      nSpine.rotation.z = i < 7 ? 0.48 : 0.16;
+      nSpine.scale.set(1, s * 1.15, 1);
+      easel.add(nSpine);
+
+      // Ventral chevron bones along the downturned caudal tail
+      if (i >= 1 && i <= 7) {
+        const chev = new THREE.Mesh(spineGeo, ichthyoBoneMat);
+        chev.position.set(x + 0.01, y - 0.055 * s, 0.102);
+        chev.rotation.z = -0.35;
+        chev.scale.set(0.85, s * 0.95, 0.85);
+        easel.add(chev);
       }
     }
 
-    // Detailed elongated skull with upper/lower jaws, teeth, nostrils & bony sclerotic eye ring!
+    // 13 slender curved ribs sweeping cleanly downward across the dark charcoal slate in bold relief
+    const ribGeo = new THREE.TorusGeometry(1, 0.044, 6, 12, Math.PI * 0.62);
+    for (let i = 0; i < 13; i++) {
+      const t = i / 12;
+      const x = -0.44 + t * 0.92;
+      const spineY = 0.13 + Math.sin(((x + 1.26) / 1.84) * Math.PI) * 0.13;
+      const ribR = 0.17 + Math.sin(t * Math.PI) * 0.21;
+      const rib = new THREE.Mesh(ribGeo, i % 2 === 0 ? ichthyoBoneMat : ichthyoBoneAccentMat);
+      rib.scale.set(ribR * 0.62, ribR * 1.12, ribR * 0.55);
+      rib.position.set(x - ribR * 0.2, spineY - ribR * 0.68, 0.115);
+      rib.rotation.z = -0.45;
+      rib.rotation.y = 0.22;
+      rib.castShadow = true;
+      easel.add(rib);
+    }
+
+    // Iconic Elongated Ichthyosaur Skull in crisp side-profile relief (prominent sclerotic eye ring + teeth row!)
     const skull = new THREE.Group();
-    skull.position.set(1.06, 0.05, 0);
-    const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.24), boneMat);
-    const upperJaw = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.78, 7), boneMat);
-    upperJaw.rotation.z = -Math.PI / 2;
-    upperJaw.position.set(0.42, 0.03, 0);
-    const lowerJaw = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.74, 7), boneDarkMat);
-    lowerJaw.rotation.z = -Math.PI / 2 + 0.08;
-    lowerJaw.position.set(0.4, -0.08, 0);
-    skull.add(cranium, upperJaw, lowerJaw);
+    skull.position.set(0.66, 0.12, 0.12);
 
-    // Conical marine predator teeth along jaws
-    for (let i = 0; i < 9; i++) {
-      const tx = 0.14 + i * 0.068;
-      for (const side of [-0.045, 0.045]) {
-        const tooth = new THREE.Mesh(sharedToothGeo, boneMat);
-        tooth.rotation.x = Math.PI;
-        tooth.position.set(tx, -0.025, side);
-        skull.add(tooth);
+    // Sculpted cranium, cheek arch & rear skull frame
+    const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.12), ichthyoBoneMat);
+    cranium.position.set(0.02, 0.02, 0);
+    cranium.castShadow = true;
+    const nasalBridge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.1), ichthyoBoneAccentMat);
+    nasalBridge.position.set(0.18, 0.08, 0.005);
+    nasalBridge.rotation.z = -0.18;
+
+    // Elongated upper & lower rostrum jaws slightly ajar so teeth silhouette crisply against dark slate!
+    const upperJaw = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.78, 7), ichthyoBoneMat);
+    upperJaw.rotation.z = -Math.PI / 2 - 0.04;
+    upperJaw.scale.set(1.0, 1.0, 0.65);
+    upperJaw.position.set(0.46, 0.055, 0.01);
+    upperJaw.castShadow = true;
+
+    const lowerJaw = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.76, 7), ichthyoBoneAccentMat);
+    lowerJaw.rotation.z = -Math.PI / 2 + 0.12;
+    lowerJaw.scale.set(1.0, 1.0, 0.62);
+    lowerJaw.position.set(0.45, -0.095, 0.01);
+    lowerJaw.castShadow = true;
+    skull.add(cranium, nasalBridge, upperJaw, lowerJaw);
+
+    // Prominent row of small sharp conical teeth along both upper and lower rostrum margins!
+    const ichthyoToothGeo = new THREE.ConeGeometry(0.018, 0.068, 5);
+    for (let i = 0; i < 14; i++) {
+      const tx = 0.16 + i * 0.046;
+      const frac = i / 13;
+      const upperTooth = new THREE.Mesh(ichthyoToothGeo, toothIvoryMat);
+      upperTooth.rotation.x = Math.PI;
+      upperTooth.rotation.z = 0.06;
+      upperTooth.scale.setScalar(1.05 - frac * 0.35);
+      upperTooth.position.set(tx, 0.012 - frac * 0.012, 0.036);
+      skull.add(upperTooth);
+
+      if (i < 12) {
+        const lowerTooth = new THREE.Mesh(ichthyoToothGeo, toothIvoryMat);
+        lowerTooth.rotation.z = -0.08;
+        lowerTooth.scale.setScalar(0.95 - frac * 0.32);
+        lowerTooth.position.set(tx + 0.022, -0.052 + frac * 0.035, 0.036);
+        skull.add(lowerTooth);
       }
     }
 
-    // Iconic large sclerotic eye ring + dark eye socket on both sides
-    for (const s of [-1, 1]) {
-      const orbit = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 7), socketDarkMat);
-      orbit.position.set(0.04, 0.04, s * 0.09);
-      const sclRing = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.024, 6, 14), boneDarkMat);
-      sclRing.position.set(0.04, 0.04, s * 0.125);
-      skull.add(orbit, sclRing);
-    }
-    g.add(skull);
+    // Signature Giant Segmented Sclerotic Eye Ring around dark recessed orbit (unmistakable fossil hallmark!)
+    const orbitDark = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.04, 16), socketDarkMat);
+    orbitDark.rotation.x = Math.PI / 2;
+    orbitDark.position.set(0.04, 0.025, 0.058);
+    skull.add(orbitDark);
 
-    // Mosaic-bone paddle flippers (phalanges discs)
-    const phalanxGeo = new THREE.CylinderGeometry(0.038, 0.038, 0.04, 6);
-    for (const side of [-1, 1]) {
+    const sclRingOuter = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.024, 8, 18), toothIvoryMat);
+    sclRingOuter.position.set(0.04, 0.025, 0.078);
+    skull.add(sclRingOuter);
+
+    // 12 individual overlapping bony sclerotic plates radiating around the eye aperture
+    const sclPlateGeo = new THREE.BoxGeometry(0.036, 0.018, 0.018);
+    for (let p = 0; p < 12; p++) {
+      const a = (p / 12) * Math.PI * 2;
+      const pl = new THREE.Mesh(sclPlateGeo, p % 2 === 0 ? ichthyoBoneMat : ichthyoBoneAccentMat);
+      pl.position.set(0.04 + Math.cos(a) * 0.095, 0.025 + Math.sin(a) * 0.095, 0.088);
+      pl.rotation.z = a;
+      skull.add(pl);
+    }
+    // Central dark pupil aperture inside the sclerotic ring
+    const pupilHole = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.02, 12), socketDarkMat);
+    pupilHole.rotation.x = Math.PI / 2;
+    pupilHole.position.set(0.04, 0.025, 0.082);
+    skull.add(pupilHole);
+
+    easel.add(skull);
+
+    // Dense Polygonal Mosaic Fore-Paddle & Hind-Paddle Flippers splayed cleanly across lower slate
+    const phalanxGeo = new THREE.CylinderGeometry(0.034, 0.036, 0.036, 6);
+    const buildMosaicPaddle = (px, py, rows, cols, scale = 1.0, tiltZ = -0.35) => {
       const paddle = new THREE.Group();
-      paddle.position.set(0.46, -0.08, side * 0.22);
-      paddle.rotation.y = side * 0.35;
-      for (let row = 0; row < 4; row++) {
-        for (let col = 0; col < 3; col++) {
-          const ph = new THREE.Mesh(phalanxGeo, row === 0 ? boneDarkMat : boneMat);
-          ph.position.set((col - 1) * 0.085 * (1 - row * 0.12), 0, side * (0.08 + row * 0.11));
+      paddle.position.set(px, py, 0.11);
+      paddle.rotation.z = tiltZ;
+      for (let row = 0; row < rows; row++) {
+        const rowCols = Math.max(2, cols - Math.floor(row / 2));
+        for (let col = 0; col < rowCols; col++) {
+          const ph = new THREE.Mesh(phalanxGeo, row === 0 ? ichthyoBoneAccentMat : ichthyoBoneMat);
+          ph.rotation.x = Math.PI / 2;
+          const sc = scale * (1.05 - row * 0.12);
+          ph.scale.set(sc, 1, sc);
+          ph.position.set((col - (rowCols - 1) / 2) * 0.072 * scale, -row * 0.076 * scale, 0);
           paddle.add(ph);
         }
       }
-      g.add(paddle);
-    }
+      easel.add(paddle);
+    };
+    // Large pectoral fore-paddle & smaller pelvic hind-paddle
+    buildMosaicPaddle(0.36, -0.06, 5, 4, 1.0, -0.28);
+    buildMosaicPaddle(-0.46, -0.1, 3, 3, 0.78, -0.4);
 
     parent.add(g);
     addDisplayBoard(parent, ex, new THREE.Vector3(-2.65, 0, 1.05), 0.72, '#3b6d8c');
@@ -1294,62 +1408,117 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     }
     parent.add(tankG);
 
-    // Realistic Loggerhead Sea Turtle (蠵龜) with Full-Dome Scute Mosaic + Raised 3D Plates & Near-Black Seams!
+    // Realistic Loggerhead Sea Turtle (蠵龜) with Anatomical NOAA 5-Vertebral + 5-Pair Costal + Marginal Carapace!
     const turtle = new THREE.Group();
     turtle.position.set(0, 1.46, 0);
     turtle.rotation.y = Math.PI / 2;
 
-    // Domed carapace textured with full-dome polygonal scute mosaic (near-black seams down front & sides!)
-    const carapaceBase = new THREE.Mesh(new THREE.SphereGeometry(0.58, 18, 14), turtleSeamBaseMat);
-    carapaceBase.scale.set(0.94, 0.4, 1.2);
+    // Upper domed carapace with azimuthal-equidistant top-down UV projection (zero pole distortion,
+    // mapping the 1024px NOAA 5-vertebral + 5-pair costal + 24-marginal texture cleanly across top, front & sides!)
+    const domeR = 0.58;
+    const rx = domeR * 0.94;
+    const ry = domeR * 0.45;
+    const rz = domeR * 1.2;
+    const carapaceGeo = new THREE.SphereGeometry(domeR, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    const cPos = carapaceGeo.attributes.position;
+    const cUv = carapaceGeo.attributes.uv;
+    for (let i = 0; i < cPos.count; i++) {
+      const vx = cPos.getX(i);
+      const vy = cPos.getY(i);
+      const vz = cPos.getZ(i);
+      const phi = Math.acos(THREE.MathUtils.clamp(vy / domeR, -1, 1));
+      const rho = Math.min(1.0, phi / (Math.PI * 0.55));
+      const horiz = Math.hypot(vx, vz);
+      const dirX = horiz > 1e-5 ? vx / horiz : 0;
+      const dirZ = horiz > 1e-5 ? vz / horiz : 0;
+      // +Z is head -> v ≈ 0.985 -> top of Canvas (flipY=true), -Z is tail -> v ≈ 0.015 -> bottom of Canvas
+      cUv.setXY(i, 0.5 + dirX * rho * 0.48, 0.5 + dirZ * rho * 0.485);
+    }
+    cUv.needsUpdate = true;
+
+    const carapaceBase = new THREE.Mesh(carapaceGeo, turtleSeamBaseMat);
+    carapaceBase.scale.set(0.94, 0.45, 1.2);
     carapaceBase.castShadow = true;
     turtle.add(carapaceBase);
 
-    // Proudly raised 3D domed hexagonal scute plates with dark bevel rim bases (top + front slope + side slopes!)
-    const scuteRimGeo = new THREE.CylinderGeometry(0.145, 0.165, 0.055, 6);
-    const scuteTopGeo = new THREE.CylinderGeometry(0.085, 0.135, 0.068, 6);
-    function addRaisedScute(sx, sy, sz, rx, rz, scaleX, scaleZ, matIdx) {
+    // Pale sandy-yellow plastron (underside shell) closing the bottom cleanly
+    const plastronMat = new THREE.MeshStandardMaterial({ color: 0xe3cf9e, roughness: 0.74 });
+    const plastron = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.44, 0.07, 20), plastronMat);
+    plastron.scale.set(1.0, 1.0, 1.24);
+    plastron.position.y = -0.06;
+    turtle.add(plastron);
+
+    // 3D Raised Scute Plates aligned 1:1 with the NOAA 5-Vertebral + 5-Pair Costal texture layout!
+    const scuteRimGeo = new THREE.CylinderGeometry(0.112, 0.132, 0.028, 6);
+    const scuteTopGeo = new THREE.CylinderGeometry(0.068, 0.106, 0.036, 6);
+    const upVec = new THREE.Vector3(0, 1, 0);
+
+    function placeDomeScute(xNorm, zNorm, scaleX, scaleZ, matIdx) {
+      const rho = Math.hypot(xNorm, zNorm);
+      const phi = rho * Math.PI * 0.55;
+      const dirX = rho > 1e-5 ? xNorm / rho : 0;
+      const dirZ = rho > 1e-5 ? zNorm / rho : 0;
+
+      const px = rx * Math.sin(phi) * dirX;
+      const py = ry * Math.cos(phi);
+      const pz = rz * Math.sin(phi) * dirZ;
+
+      const normal = new THREE.Vector3(px / (rx * rx), py / (ry * ry), pz / (rz * rz)).normalize();
       const sg = new THREE.Group();
-      sg.position.set(sx, sy, sz);
-      sg.rotation.set(rx, 0, rz);
+      sg.position.set(px, py, pz);
+      sg.quaternion.setFromUnitVectors(upVec, normal);
       sg.scale.set(scaleX, 1, scaleZ);
+
       const darkRim = new THREE.Mesh(scuteRimGeo, socketDarkMat);
-      darkRim.position.y = -0.008;
+      darkRim.position.y = -0.002;
       const plate = new THREE.Mesh(scuteTopGeo, turtleScuteMats[matIdx % 3]);
-      plate.position.y = 0.014;
+      plate.position.y = 0.008;
       plate.castShadow = true;
       sg.add(darkRim, plate);
       turtle.add(sg);
     }
 
-    // 5 central vertebral scutes along spine (including pronounced front-sloping nuchal plate!)
-    for (let i = 0; i < 5; i++) {
-      const t = (i - 2) / 2;
-      addRaisedScute(0, 0.23 - Math.abs(t) * 0.068, t * 0.45, t * 0.42, 0, 1.0 - Math.abs(t) * 0.15, 1.02, i);
+    // 5 Central Vertebral Scutes (V1–V5) along the midline (matching texture vYs)
+    const vertebralSpecs = [
+      { z: 0.655, sx: 0.92, sz: 0.88 },
+      { z: 0.336, sx: 1.02, sz: 1.02 },
+      { z: 0.0, sx: 1.08, sz: 1.05 },
+      { z: -0.336, sx: 1.02, sz: 1.02 },
+      { z: -0.655, sx: 0.85, sz: 0.86 }
+    ];
+    for (let i = 0; i < vertebralSpecs.length; i++) {
+      const v = vertebralSpecs[i];
+      placeDomeScute(0, v.z, v.sx, v.sz, i);
     }
-    // 8 lateral costal scutes extending clearly down the sides & front slopes of the dome!
+
+    // 5 Pairs of Lateral Costal Scutes (C1–C5 Left & Right = 10 costals) extending down the dome sides!
+    const costalSpecs = [
+      { z: 0.58, x: 0.41, sx: 0.88, sz: 0.82 },
+      { z: 0.31, x: 0.52, sx: 1.04, sz: 0.96 },
+      { z: 0.0, x: 0.55, sx: 1.08, sz: 0.98 },
+      { z: -0.31, x: 0.51, sx: 1.0, sz: 0.94 },
+      { z: -0.58, x: 0.38, sx: 0.84, sz: 0.8 }
+    ];
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        const t = (i - 1.5) / 1.5;
-        addRaisedScute(
-          side * (0.34 - Math.abs(t) * 0.055),
-          0.155 - Math.abs(t) * 0.052,
-          t * 0.41,
-          t * 0.28,
-          -side * 0.64,
-          1.0 - Math.abs(t) * 0.16,
-          0.98,
-          i + (side > 0 ? 1 : 2)
-        );
+      for (let i = 0; i < costalSpecs.length; i++) {
+        const c = costalSpecs[i];
+        placeDomeScute(side * c.x, c.z, c.sx, c.sz, i + (side > 0 ? 1 : 2));
       }
     }
-    // 14 distinct beveled marginal rim plates with dark seam gaps around lower shell edge
-    const margGeo = new THREE.BoxGeometry(0.11, 0.06, 0.1);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const mg = new THREE.Mesh(margGeo, turtleScuteMats[i % 3]);
-      mg.position.set(Math.sin(a) * 0.55, -0.01, Math.cos(a) * 0.7);
+
+    // 20 Distinct Beveled Marginal Rim Scutes ringing the lower carapace skirt
+    const margGeo = new THREE.BoxGeometry(0.088, 0.042, 0.075);
+    const margRimGeo = new THREE.BoxGeometry(0.102, 0.032, 0.086);
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      const mg = new THREE.Group();
+      mg.position.set(Math.sin(a) * (rx * 1.0), 0.005, Math.cos(a) * (rz * 1.0));
       mg.rotation.y = a;
+      const rim = new THREE.Mesh(margRimGeo, socketDarkMat);
+      rim.position.y = -0.006;
+      const plate = new THREE.Mesh(margGeo, turtleScuteMats[i % 3]);
+      plate.position.y = 0.006;
+      mg.add(rim, plate);
       turtle.add(mg);
     }
 

@@ -326,10 +326,10 @@ export class PaperPlaneTour {
     const testCam = new THREE.PerspectiveCamera(fovDeg, aspect, 0.08, 90);
     testCam.rotation.order = 'YXZ';
 
-    // Allow stepping right up close (staying collision-free!) so the CORE specimen itself fills >= 0.45 NDC!
+    // Allow stepping right up close (staying collision-free!) so the CORE specimen itself fills ~half screen width (>= 0.95 NDC)!
     const minFitDist = Math.max(
-      1.35,
-      (coreSize.y * 0.42) / Math.tan(fovRad / 2) + Math.max(coreSize.x, coreSize.z) * 0.34
+      1.1,
+      (coreSize.y * 0.42) / Math.tan(fovRad / 2) + Math.max(coreSize.x, coreSize.z) * 0.28
     );
     const maxDist = Math.max(minFitDist + 4.4, ex.id === 'brachiosaurus' ? 11.4 : 7.0);
 
@@ -354,14 +354,14 @@ export class PaperPlaneTour {
       if (angleFromFrontDeg > 75) continue;
       if (ex.isLongProfile && angleFromFrontDeg < 20) continue;
 
-      for (let d = maxDist; d >= minFitDist; d -= 0.2) {
+      for (let d = maxDist; d >= minFitDist; d -= 0.15) {
         const cx = coreCenter.x + ux * d;
         const cz = coreCenter.z + uz * d;
         if (getRoomForPoint(cx, cz).id !== exRoomId) continue;
         if (!this._isSpotClear(cx, cz, PLAYER_RADIUS + 0.12)) continue;
         if (!this._isSightlineClear(cx, cz, ex)) continue;
 
-        const openBonus = this._isSpotClear(cx, cz, 1.15) ? 6.0 : 0.0;
+        const isWideClear = this._isSpotClear(cx, cz, 1.15);
         const edx = coreCenter.x - cx;
         const edz = coreCenter.z - cz;
         const hDist = Math.hypot(edx, edz) || 1;
@@ -405,16 +405,18 @@ export class PaperPlaneTour {
 
           const coreWidthNDC = coreProj.maxX - coreProj.minX;
           const coreHeightNDC = coreProj.maxY - coreProj.minY;
-          // Require CORE specimen projected width >= 0.45 NDC when collision allows!
+          // Real target: CORE specimen projected width >= 0.95 NDC (~50% of screen width; NDC spans 2.0)!
+          // Move closer until reached or collision/framing prevents it.
           const fillBonus =
-            coreWidthNDC >= 0.45
-              ? 85.0 - Math.abs(coreWidthNDC - 0.62) * 26.0
-              : coreWidthNDC * 140.0;
-          const heightScore = 24.0 - Math.abs(coreHeightNDC - 0.72) * 22.0;
+            coreWidthNDC >= 0.95
+              ? 165.0 - Math.abs(coreWidthNDC - 1.08) * 32.0
+              : coreWidthNDC * 155.0;
+          const openBonus = coreWidthNDC >= 0.95 && isWideClear ? 5.0 : 0.0;
+          const heightScore = 20.0 - Math.abs(coreHeightNDC - 0.85) * 16.0;
           const centerScore = 24.0 - Math.abs(coreProj.centerX) * 45.0;
-          const hudClearBonus = coreProj.maxY <= 0.68 ? 8.0 : 0.0;
+          const hudClearBonus = coreProj.maxY <= 0.72 ? 6.0 : 0.0;
           const zeroOverlapBonus = overlapNDC === 0 ? 18.0 : 0.0;
-          const dirScore = 26.0 - Math.abs(offDeg) * 1.0 - Math.abs(panDeg) * 0.9;
+          const dirScore = 22.0 - Math.abs(offDeg) * 0.8 - Math.abs(panDeg) * 0.9;
           const profileBonus =
             ex.isLongProfile && angleFromFrontDeg >= 30 && angleFromFrontDeg <= 55 ? 12.0 : 0.0;
 
