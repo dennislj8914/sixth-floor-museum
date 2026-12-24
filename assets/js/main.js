@@ -130,61 +130,79 @@ scene.fog = new THREE.Fog(0xefe8d8, 30, 60);
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.08, 90);
 camera.rotation.order = 'YXZ';
 
-// Soft storybook museum daylight + soft shadows
-const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0xbfa987, 0.88);
+// Balanced warm museum lighting: lower flat ambient so soft shadows & warm spotlight pools read clearly!
+const hemiLight = new THREE.HemisphereLight(0xfff6e5, 0x856d50, 0.44);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff4dd, 0.92);
+const sunLight = new THREE.DirectionalLight(0xfff1d4, 1.25);
 sunLight.position.set(16, 26, 14);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.width = 1024;
 sunLight.shadow.mapSize.height = 1024;
-sunLight.shadow.camera.near = 4;
-sunLight.shadow.camera.far = 70;
-sunLight.shadow.camera.left = -32;
-sunLight.shadow.camera.right = 32;
-sunLight.shadow.camera.top = 24;
+sunLight.shadow.camera.near = 6;
+sunLight.shadow.camera.far = 68;
+sunLight.shadow.camera.left = -30;
+sunLight.shadow.camera.right = 30;
+sunLight.shadow.camera.top = 20;
 sunLight.shadow.camera.bottom = -34;
-sunLight.shadow.bias = -0.0006;
-sunLight.shadow.radius = 2.5;
+sunLight.shadow.bias = -0.0005;
+sunLight.shadow.radius = 2.8;
 scene.add(sunLight);
 
-const fillLight = new THREE.DirectionalLight(0xdff2ff, 0.34);
+const fillLight = new THREE.DirectionalLight(0xd9ecff, 0.18);
 fillLight.position.set(-16, 12, -14);
 scene.add(fillLight);
 
-// Dedicated warm museum SpotLight casting soft shadows on the Central Brachiosaurus centerpiece
-const heroSpot = new THREE.SpotLight(0xffe8be, 2.2, 18, Math.PI / 4.2, 0.55, 1.2);
-heroSpot.position.set(1.8, 6.4, 1.5);
+// Dedicated warm museum SpotLight casting crisp soft shadows onto the Central Brachiosaurus centerpiece
+const heroSpot = new THREE.SpotLight(0xffe0a6, 36, 18, Math.PI / 4.8, 0.62, 1.5);
+heroSpot.position.set(2.2, 6.45, 2.0);
 heroSpot.target.position.set(0, 1.6, -2.0);
 heroSpot.castShadow = true;
-heroSpot.shadow.mapSize.width = 512;
-heroSpot.shadow.mapSize.height = 512;
-heroSpot.shadow.bias = -0.0005;
+heroSpot.shadow.mapSize.width = 1024;
+heroSpot.shadow.mapSize.height = 1024;
+heroSpot.shadow.bias = -0.0004;
 scene.add(heroSpot, heroSpot.target);
 
-// Warm gallery exhibit spotlights (non-shadow-casting for smooth FPS) + hall ambient fill
+// Physically-scaled warm gallery spotlights (Three.js r160 PBR decay) creating visible warm light pools!
 const gallerySpots = [
-  [-8.2, 5.9, -25.8, 0xffe4b8, 1.8, 12], // Triceratops
-  [0, 5.9, -28.6, 0xffe6bd, 1.6, 11],    // Ammonite
-  [8.2, 5.9, -25.8, 0xffe4b8, 1.7, 12],  // Ichthyosaur
-  [-25.4, 5.3, -1.2, 0xd9f7ff, 1.8, 12], // Loggerhead Sea Turtle aquarium
-  [25.4, 5.5, -1.0, 0xfff0cc, 1.8, 12]   // Hibiscus Flower showcase
+  [-8.2, 6.0, -25.8, 0xffdfb0, 26, 13],  // Triceratops
+  [0, 6.0, -28.6, 0xffe2b4, 24, 12],     // Ammonite
+  [8.2, 6.0, -25.8, 0xffdfb0, 26, 13],   // Ichthyosaur
+  [-8.6, 5.9, -18.6, 0xffe2b4, 18, 11],  // Dino Egg
+  [8.6, 5.9, -18.6, 0xffe2b4, 18, 11],   // Dino Claw
+  [-25.4, 5.4, -1.2, 0xcaf3ff, 26, 13],  // Loggerhead Sea Turtle aquarium
+  [-17.8, 5.4, -8.2, 0xffe4bc, 18, 11],  // Turtle Skull
+  [25.4, 5.6, -1.0, 0xffe8b8, 26, 13],   // Hibiscus Flower
+  [18.0, 5.6, -7.8, 0xe8ffcf, 18, 11],   // Hibiscus Leaf
+  [17.8, 5.6, 6.0, 0xffe2b4, 18, 11]     // Pine Cone
 ];
+const spotCanGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.24, 10);
+const spotCanMat = new THREE.MeshStandardMaterial({ color: 0x26322d, roughness: 0.4, metalness: 0.65 });
+const spotLensGeo = new THREE.CircleGeometry(0.11, 10);
+const spotLensMat = new THREE.MeshBasicMaterial({ color: 0xfff1c9 });
 for (const [sx, sy, sz, col, inten, dist] of gallerySpots) {
-  const sp = new THREE.SpotLight(col, inten, dist, Math.PI / 4.5, 0.6, 1.2);
-  sp.position.set(sx, sy, sz + 0.8);
-  sp.target.position.set(sx, 1.2, sz);
+  const sp = new THREE.SpotLight(col, inten, dist, Math.PI / 5.2, 0.65, 1.5);
+  sp.position.set(sx, sy, sz + 0.65);
+  sp.target.position.set(sx, 1.1, sz);
   scene.add(sp, sp.target);
+
+  // Subtle ceiling track spotlight fixture so visitors see the physical gallery lamp
+  const can = new THREE.Mesh(spotCanGeo, spotCanMat);
+  can.position.set(sx, sy + 0.1, sz + 0.65);
+  can.rotation.x = 0.14;
+  const lens = new THREE.Mesh(spotLensGeo, spotLensMat);
+  lens.position.set(sx, sy - 0.03, sz + 0.63);
+  lens.rotation.x = Math.PI / 2 + 0.14;
+  scene.add(can, lens);
 }
 
-// Subtle warm ambient lights in each wing
+// Gentle warm room fill lights (subtle enough to preserve spotlight & shadow contrast!)
 const wingLights = [
-  [0, 5.4, -2, 0xfff3d6, 0.55, 22],      // Central Hall
-  [0, 5.2, -23, 0xffebd2, 0.55, 24],     // Dragon Skeleton Hall
-  [-21, 4.8, -1, 0xe0f5ff, 0.55, 24],    // Animal Ecology Hall
-  [21, 5.0, -1, 0xf2ffe8, 0.65, 26],     // Botanical Greenhouse Hall
-  [0, 4.1, 14.5, 0xfff1d6, 0.5, 14]      // 6F Lift Lobby
+  [0, 5.4, -2, 0xfff0d0, 4.5, 22],       // Central Hall
+  [0, 5.2, -23, 0xffe6c4, 4.2, 24],      // Dragon Skeleton Hall
+  [-21, 4.8, -1, 0xd8f1ff, 4.2, 24],     // Animal Ecology Hall
+  [21, 5.0, -1, 0xf0ffe4, 5.0, 26],      // Botanical Greenhouse Hall
+  [0, 4.1, 14.5, 0xfff0d0, 4.2, 14]      // 6F Lift Lobby
 ];
 for (const [lx, ly, lz, col, inten, dist] of wingLights) {
   const pt = new THREE.PointLight(col, inten, dist, 1.5);

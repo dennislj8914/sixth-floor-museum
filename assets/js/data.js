@@ -186,7 +186,7 @@ export const EXHIBITS = [
     pos: { x: 8.2, y: 0, z: -25.8 },
     viewPos: { x: 4.4, z: -24.2 },
     frontDir: { x: 0.9, z: 0.435 },
-    showcaseDir: { x: 0.28, z: 0.96 },
+    showcaseDir: { x: 0.5, z: 0.866 },
     isLongProfile: true,
     collider: { halfX: 2.1, halfZ: 1.6 },
     tags: ['海洋爬蟲類', '流線身軀', '化石大探險'],

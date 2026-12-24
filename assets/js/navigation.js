@@ -323,10 +323,10 @@ export class PaperPlaneTour {
     testCam.rotation.order = 'YXZ';
 
     const minFitDist = Math.max(
-      3.2,
-      (exSize.y * 0.58) / Math.tan(fovRad / 2) + Math.max(exSize.x, exSize.z) * 0.48
+      2.1,
+      (exSize.y * 0.52) / Math.tan(fovRad / 2) + Math.max(exSize.x, exSize.z) * 0.38
     );
-    const maxDist = Math.max(minFitDist + 3.2, ex.id === 'brachiosaurus' ? 11.4 : 7.4);
+    const maxDist = Math.max(minFitDist + 3.6, ex.id === 'brachiosaurus' ? 11.4 : 7.4);
 
     // Search cone centred on ex.showcaseDir first (tightest deviation preferred)
     const coneOffsetsDeg = [0, -5, 5, -10, 10, -15, 15, -20, 20, -25, 25];
@@ -349,20 +349,20 @@ export class PaperPlaneTour {
       if (angleFromFrontDeg > 75) continue;
       if (ex.isLongProfile && angleFromFrontDeg < 20) continue;
 
-      for (let d = maxDist; d >= minFitDist; d -= 0.3) {
+      for (let d = maxDist; d >= minFitDist; d -= 0.25) {
         const cx = exCenter.x + ux * d;
         const cz = exCenter.z + uz * d;
         if (getRoomForPoint(cx, cz).id !== exRoomId) continue;
         if (!this._isSpotClear(cx, cz, PLAYER_RADIUS + 0.12)) continue;
         if (!this._isSightlineClear(cx, cz, ex)) continue;
 
-        const openBonus = this._isSpotClear(cx, cz, 1.4) ? 10.0 : 0.0;
+        const openBonus = this._isSpotClear(cx, cz, 1.3) ? 8.0 : 0.0;
         const edx = exCenter.x - cx;
         const edz = exCenter.z - cz;
         const hDist = Math.hypot(edx, edz) || 1;
         const baseYaw = Math.atan2(-edx, -edz);
         const targetY = exCenter.y + Math.min(0.24, exSize.y * 0.06);
-        const basePitch = THREE.MathUtils.clamp(Math.atan2(targetY - ARRIVAL_EYE_Y, hDist), -0.45, 0.35);
+        const basePitch = THREE.MathUtils.clamp(Math.atan2(targetY - ARRIVAL_EYE_Y, hDist), -0.48, 0.35);
 
         for (const panDeg of panAnglesDeg) {
           const yaw = baseYaw + THREE.MathUtils.degToRad(panDeg);
@@ -398,20 +398,26 @@ export class PaperPlaneTour {
             }
           }
 
+          const exWidthNDC = exProj.maxX - exProj.minX;
           const exHeightNDC = exProj.maxY - exProj.minY;
-          const sizeScore = 30.0 - Math.abs(exHeightNDC - 0.65) * 32.0;
+          // Minimum frame-fill requirement: strongly require projected width >= 0.45 NDC when collision allows!
+          const fillBonus =
+            exWidthNDC >= 0.45
+              ? 65.0 - Math.abs(exWidthNDC - 0.62) * 28.0
+              : exWidthNDC * 100.0;
+          const heightScore = 24.0 - Math.abs(exHeightNDC - 0.78) * 22.0;
           const centerScore = 24.0 - Math.abs(exProj.centerX) * 45.0;
-          const hudClearBonus = exProj.maxY <= 0.64 ? 8.0 : 0.0;
+          const hudClearBonus = exProj.maxY <= 0.68 ? 8.0 : 0.0;
           const zeroOverlapBonus = overlapNDC === 0 ? 18.0 : 0.0;
-          const dirScore = 26.0 - Math.abs(offDeg) * 1.1 - Math.abs(panDeg) * 0.9;
-          // For long profiles, extra bonus inside the 30–55° sweet spot
+          const dirScore = 26.0 - Math.abs(offDeg) * 1.0 - Math.abs(panDeg) * 0.9;
           const profileBonus =
             ex.isLongProfile && angleFromFrontDeg >= 30 && angleFromFrontDeg <= 55 ? 12.0 : 0.0;
 
           const score =
             openBonus +
+            fillBonus +
             zeroOverlapBonus +
-            sizeScore +
+            heightScore +
             centerScore +
             hudClearBonus +
             dirScore +

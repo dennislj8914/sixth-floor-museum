@@ -205,127 +205,169 @@ export function makeElevatorDoorTexture() {
 // REALISM PROCEDURAL MATERIAL TEXTURES (Bone, Fossil, Rock, Turtle, Plants, Water)
 // ============================================================================
 
-// 1. Weathered Antique Bone (mottled ivory albedo + mineral stain + bump/roughness)
+// 1. Weathered Antique Bone (HIGH-CONTRAST mottled ivory albedo + mineral stains + bump/roughness)
+// Designed so stains, cracks, and pores read unmistakably at 2-7m viewing distance.
 export function makeBoneTextures() {
   const rng = mulberry32(1101);
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d');
 
-  // Off-white antique ivory base
-  ctx.fillStyle = '#ece1c8';
-  ctx.fillRect(0, 0, 256, 256);
+  // Warm antique fossil-ivory base
+  ctx.fillStyle = '#e5d4b2';
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Soft mineral-stained blotches (ochre/umber fossil patina)
-  for (let i = 0; i < 65; i++) {
-    const x = rng() * 256;
-    const y = rng() * 256;
-    const r = 10 + rng() * 34;
-    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
-    const warm = rng() > 0.45;
-    g.addColorStop(0, warm ? 'rgba(154, 126, 86, 0.20)' : 'rgba(116, 102, 82, 0.16)');
-    g.addColorStop(1, 'rgba(154, 126, 86, 0)');
+  // Large bold mineral-stained blotches (ochre/raw-umber fossil patina visible at distance!)
+  for (let i = 0; i < 48; i++) {
+    const x = rng() * 512;
+    const y = rng() * 512;
+    const r = 28 + rng() * 68;
+    const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+    const kind = rng();
+    if (kind < 0.45) {
+      g.addColorStop(0, 'rgba(118, 82, 42, 0.52)');
+      g.addColorStop(0.55, 'rgba(138, 100, 54, 0.24)');
+      g.addColorStop(1, 'rgba(138, 100, 54, 0)');
+    } else if (kind < 0.78) {
+      g.addColorStop(0, 'rgba(78, 58, 36, 0.44)');
+      g.addColorStop(0.6, 'rgba(96, 74, 48, 0.18)');
+      g.addColorStop(1, 'rgba(96, 74, 48, 0)');
+    } else {
+      g.addColorStop(0, 'rgba(252, 244, 224, 0.50)');
+      g.addColorStop(1, 'rgba(252, 244, 224, 0)');
+    }
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Longitudinal porous bone striations & hairline fossil cracks
-  ctx.strokeStyle = 'rgba(108, 88, 60, 0.22)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 90; i++) {
-    const x = rng() * 256;
-    const y = rng() * 256;
+  // Distinct longitudinal bone-fiber striations
+  for (let i = 0; i < 160; i++) {
+    const x = rng() * 512;
+    const y = rng() * 512;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(68, 46, 24, 0.48)' : 'rgba(112, 82, 46, 0.36)';
+    ctx.lineWidth = 1.5 + rng() * 2.2;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + (rng() - 0.5) * 14, y + 10 + rng() * 26);
+    ctx.lineTo(x + (rng() - 0.5) * 18, y + 36 + rng() * 68);
     ctx.stroke();
   }
-  // Fine trabecular pores
-  for (let i = 0; i < 420; i++) {
-    ctx.fillStyle = rng() > 0.4 ? 'rgba(110, 92, 66, 0.18)' : 'rgba(255, 250, 238, 0.25)';
-    ctx.fillRect(rng() * 256, rng() * 256, 1.8, 1.8);
+
+  // Crisp fossil mineralization cracks
+  ctx.strokeStyle = 'rgba(54, 36, 18, 0.65)';
+  ctx.lineWidth = 2.0;
+  for (let i = 0; i < 18; i++) {
+    let x = rng() * 512;
+    let y = rng() * 512;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 5; s++) {
+      x += (rng() - 0.5) * 42;
+      y += (rng() - 0.5) * 42;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
   }
 
-  // Matching bump / roughness map
+  // Trabecular porous pitting
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = rng() > 0.35 ? 'rgba(72, 50, 28, 0.38)' : 'rgba(255, 248, 232, 0.36)';
+    ctx.fillRect(rng() * 512, rng() * 512, 2.5 + rng() * 3.5, 2.5 + rng() * 4.5);
+  }
+
+  // High-contrast bump & roughness map (smooth mineralized patches vs matte porous hollows)
   const b = document.createElement('canvas');
   b.width = 256;
   b.height = 256;
   const bctx = b.getContext('2d');
-  bctx.fillStyle = '#9a9a9a';
+  bctx.fillStyle = '#9e9e9e';
   bctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 520; i++) {
-    const v = 90 + Math.floor(rng() * 115);
-    bctx.fillStyle = `rgb(${v},${v},${v})`;
-    bctx.fillRect(rng() * 256, rng() * 256, 2 + rng() * 4, 2 + rng() * 9);
+  for (let i = 0; i < 45; i++) {
+    const x = rng() * 256;
+    const y = rng() * 256;
+    const r = 14 + rng() * 36;
+    const v = i % 2 === 0 ? 195 : 75;
+    bctx.fillStyle = `rgba(${v},${v},${v},0.48)`;
+    bctx.beginPath();
+    bctx.arc(x, y, r, 0, Math.PI * 2);
+    bctx.fill();
   }
-  bctx.strokeStyle = '#4a4a4a';
-  bctx.lineWidth = 1.2;
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 480; i++) {
+    const v = 50 + Math.floor(rng() * 175);
+    bctx.fillStyle = `rgb(${v},${v},${v})`;
+    bctx.fillRect(rng() * 256, rng() * 256, 2 + rng() * 3, 4 + rng() * 12);
+  }
+  bctx.strokeStyle = '#262626';
+  bctx.lineWidth = 1.8;
+  for (let i = 0; i < 24; i++) {
     const x = rng() * 256;
     const y = rng() * 256;
     bctx.beginPath();
     bctx.moveTo(x, y);
-    bctx.lineTo(x + (rng() - 0.5) * 18, y + 12 + rng() * 22);
+    bctx.lineTo(x + (rng() - 0.5) * 28, y + 18 + rng() * 32);
     bctx.stroke();
   }
 
   return {
-    map: configureTexture(c, { repeatX: 2, repeatY: 2 }),
-    bumpMap: configureTexture(b, { repeatX: 2, repeatY: 2, srgb: false }),
-    roughnessMap: configureTexture(b, { repeatX: 2, repeatY: 2, srgb: false })
+    map: configureTexture(c, { repeatX: 1, repeatY: 1 }),
+    bumpMap: configureTexture(b, { repeatX: 1, repeatY: 1, srgb: false }),
+    roughnessMap: configureTexture(b, { repeatX: 1, repeatY: 1, srgb: false })
   };
 }
 
-// 2. Ribbed Ammonite Shell with Chamber Suture Lines
+// 2. Ribbed Ammonite Shell with High-Contrast Radial Ribs & Chamber Suture Lines
 export function makeAmmoniteTextures() {
   const c = document.createElement('canvas');
-  c.width = 256;
+  c.width = 512;
   c.height = 256;
   const ctx = c.getContext('2d');
   const b = document.createElement('canvas');
-  b.width = 256;
+  b.width = 512;
   b.height = 256;
   const bctx = b.getContext('2d');
 
-  const grad = ctx.createLinearGradient(0, 0, 256, 0);
-  grad.addColorStop(0, '#c89e64');
-  grad.addColorStop(0.5, '#d9b57c');
-  grad.addColorStop(1, '#a97e48');
+  // Rich golden-ochre to bronze shell tone along whorl
+  const grad = ctx.createLinearGradient(0, 0, 512, 0);
+  grad.addColorStop(0, '#b58446');
+  grad.addColorStop(0.5, '#dfb574');
+  grad.addColorStop(1, '#9c6c34');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 256);
 
-  bctx.fillStyle = '#808080';
-  bctx.fillRect(0, 0, 256, 256);
+  bctx.fillStyle = '#787878';
+  bctx.fillRect(0, 0, 512, 256);
 
-  // Raised radial ribs & chamber suture wave lines
-  const ribs = 16;
+  // Bold alternating raised ribs & deep dark-umber inter-rib grooves + wavy chamber sutures
+  const ribs = 28;
+  const step = 512 / ribs;
   for (let i = 0; i < ribs; i++) {
-    const y = (i / ribs) * 256;
-    ctx.fillStyle = 'rgba(250, 232, 195, 0.42)';
-    ctx.fillRect(0, y, 256, 5);
-    ctx.fillStyle = 'rgba(92, 62, 32, 0.45)';
-    ctx.fillRect(0, y + 6, 256, 3);
+    const x = i * step;
+    // Bright raised rib crest
+    ctx.fillStyle = 'rgba(255, 240, 200, 0.62)';
+    ctx.fillRect(x, 0, step * 0.42, 256);
+    // Deep recessed groove shadow
+    ctx.fillStyle = 'rgba(64, 38, 16, 0.65)';
+    ctx.fillRect(x + step * 0.55, 0, step * 0.28, 256);
 
-    // Subtle wavy ammonite suture line
-    ctx.strokeStyle = 'rgba(72, 46, 22, 0.55)';
-    ctx.lineWidth = 1.4;
+    // Wavy ammonite chamber suture line
+    ctx.strokeStyle = 'rgba(48, 28, 10, 0.72)';
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    for (let x = 0; x <= 256; x += 8) {
-      const sy = y + 10 + Math.sin(x * 0.16) * 2.4;
-      if (x === 0) ctx.moveTo(x, sy);
-      else ctx.lineTo(x, sy);
+    for (let y = 0; y <= 256; y += 8) {
+      const sx = x + step * 0.72 + Math.sin(y * 0.18) * 3.0;
+      if (y === 0) ctx.moveTo(sx, y);
+      else ctx.lineTo(sx, y);
     }
     ctx.stroke();
 
-    bctx.fillStyle = '#e0e0e0';
-    bctx.fillRect(0, y, 256, 6);
-    bctx.fillStyle = '#363636';
-    bctx.fillRect(0, y + 7, 256, 4);
+    bctx.fillStyle = '#f0f0f0';
+    bctx.fillRect(x, 0, step * 0.45, 256);
+    bctx.fillStyle = '#202020';
+    bctx.fillRect(x + step * 0.55, 0, step * 0.32, 256);
   }
   return {
-    map: configureTexture(c, { repeatX: 2, repeatY: 2 }),
-    bumpMap: configureTexture(b, { repeatX: 2, repeatY: 2, srgb: false })
+    map: configureTexture(c, { repeatX: 3, repeatY: 1 }),
+    bumpMap: configureTexture(b, { repeatX: 3, repeatY: 1, srgb: false })
   };
 }
 
@@ -449,7 +491,7 @@ export function makePetrifiedWoodTexture() {
   return configureTexture(c);
 }
 
-// 5. Mottled Loggerhead Sea Turtle Scute Plate Texture (brown/olive/amber keratin)
+// 5. High-Contrast Mottled Loggerhead Sea Turtle Scute Plate Texture (amber/olive/dark-seam keratin)
 export function makeTurtleScuteTextures() {
   const rng = mulberry32(4404);
   const c = document.createElement('canvas');
@@ -461,32 +503,39 @@ export function makeTurtleScuteTextures() {
   b.height = 256;
   const bctx = b.getContext('2d');
 
-  // Warm reddish-brown / olive radial keratin pattern
-  const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 140);
-  grad.addColorStop(0, '#c27c40');
-  grad.addColorStop(0.45, '#8c4e28');
-  grad.addColorStop(0.82, '#5d4727');
-  grad.addColorStop(1, '#3b2c1a');
+  // High-contrast sunlit amber center -> rich chestnut -> dark charcoal-brown outer rim
+  const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 132);
+  grad.addColorStop(0, '#e3a857');
+  grad.addColorStop(0.38, '#a85a26');
+  grad.addColorStop(0.75, '#594a22');
+  grad.addColorStop(0.92, '#2d1d10');
+  grad.addColorStop(1, '#1c1209');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Olive & amber sunburst streaks
-  for (let i = 0; i < 42; i++) {
-    const a = (i / 42) * Math.PI * 2 + rng() * 0.1;
-    ctx.strokeStyle = i % 2 === 0 ? 'rgba(110, 122, 62, 0.32)' : 'rgba(214, 152, 74, 0.28)';
-    ctx.lineWidth = 3 + rng() * 5;
+  // Bold sunburst olive & golden keratin rays readable from 5m
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2 + rng() * 0.12;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(248, 206, 112, 0.58)' : i % 3 === 1 ? 'rgba(98, 118, 46, 0.54)' : 'rgba(42, 22, 10, 0.55)';
+    ctx.lineWidth = 4 + rng() * 6;
     ctx.beginPath();
     ctx.moveTo(128, 128);
-    ctx.lineTo(128 + Math.cos(a) * 128, 128 + Math.sin(a) * 128);
+    ctx.lineTo(128 + Math.cos(a) * 124, 128 + Math.sin(a) * 124);
     ctx.stroke();
   }
 
-  // Concentric keratin growth rings on scute bump map
+  // Prominent concentric keratin growth rings
   bctx.fillStyle = '#909090';
   bctx.fillRect(0, 0, 256, 256);
-  for (let r = 118; r > 14; r -= 14) {
-    bctx.strokeStyle = r % 28 === 0 ? '#d8d8d8' : '#585858';
-    bctx.lineWidth = 3;
+  for (let r = 118; r > 18; r -= 16) {
+    ctx.strokeStyle = 'rgba(34, 20, 10, 0.42)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(128, 128, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    bctx.strokeStyle = r % 32 === 0 ? '#f0f0f0' : '#383838';
+    bctx.lineWidth = 4;
     bctx.beginPath();
     bctx.arc(128, 128, r, 0, Math.PI * 2);
     bctx.stroke();
@@ -498,7 +547,7 @@ export function makeTurtleScuteTextures() {
   };
 }
 
-// 6. Scaly Reptile Skin Texture (turtle head & flippers)
+// 6. High-Contrast Scaly Reptile Skin Texture (turtle head & flippers)
 export function makeTurtleSkinTextures() {
   const rng = mulberry32(5505);
   const c = document.createElement('canvas');
@@ -510,29 +559,31 @@ export function makeTurtleSkinTextures() {
   b.height = 256;
   const bctx = b.getContext('2d');
 
-  ctx.fillStyle = '#a88454';
+  // Dark skin crease background between scales
+  ctx.fillStyle = '#4a331c';
   ctx.fillRect(0, 0, 256, 256);
-  bctx.fillStyle = '#555555';
+  bctx.fillStyle = '#303030';
   bctx.fillRect(0, 0, 256, 256);
 
-  // Polygonal leather scales
-  const step = 22;
+  // Bold contrasting olive-tan & chestnut leather scales with dark seam grooves
+  const step = 28;
   for (let y = 0; y < 256; y += step) {
     for (let x = 0; x < 256; x += step) {
-      const ox = x + ((y / step) % 2) * (step / 2) + (rng() - 0.5) * 3;
-      const oy = y + (rng() - 0.5) * 3;
-      const r = 7 + rng() * 3.5;
-      ctx.fillStyle = rng() > 0.45 ? '#8f693e' : '#bfa06b';
+      const ox = x + ((y / step) % 2) * (step / 2) + (rng() - 0.5) * 4;
+      const oy = y + (rng() - 0.5) * 4;
+      const r = 9.5 + rng() * 3.5;
+      const pick = rng();
+      ctx.fillStyle = pick < 0.35 ? '#7c552b' : pick < 0.7 ? '#c29f62' : '#96874a';
       ctx.beginPath();
       ctx.arc(ox, oy, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#6c4f2e';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#33200f';
+      ctx.lineWidth = 2.6;
       ctx.stroke();
 
-      bctx.fillStyle = '#d0d0d0';
+      bctx.fillStyle = '#e5e5e5';
       bctx.beginPath();
-      bctx.arc(ox, oy, r - 1, 0, Math.PI * 2);
+      bctx.arc(ox, oy, r - 1.5, 0, Math.PI * 2);
       bctx.fill();
     }
   }
@@ -577,67 +628,85 @@ export function makeCausticsTexture() {
   return configureTexture(c, { repeatX: 2, repeatY: 2 });
 }
 
-// 8. Veined Botanical Leaf Texture (midrib, branching veins, chlorophyll gradient)
+// 8. High-Contrast Veined Botanical Leaf Texture (bold veins clearly readable at 2-5m!)
 export function makeVeinedLeafTextures() {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d');
   const b = document.createElement('canvas');
   b.width = 256;
   b.height = 256;
   const bctx = b.getContext('2d');
 
-  const grad = ctx.createLinearGradient(0, 256, 0, 0);
-  grad.addColorStop(0, '#2a7538');
-  grad.addColorStop(0.5, '#3b9649');
-  grad.addColorStop(1, '#58b45c');
+  const grad = ctx.createLinearGradient(0, 512, 0, 0);
+  grad.addColorStop(0, '#1e5e2b');
+  grad.addColorStop(0.5, '#2e7d3b');
+  grad.addColorStop(1, '#4ca34f');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 512);
 
-  bctx.fillStyle = '#787878';
+  bctx.fillStyle = '#686868';
   bctx.fillRect(0, 0, 256, 256);
 
-  // Central midrib
-  ctx.strokeStyle = '#9ce084';
-  ctx.lineWidth = 5;
+  // Dark relief groove beside central midrib + bright luminous chartreuse midrib
+  ctx.strokeStyle = 'rgba(14, 48, 20, 0.72)';
+  ctx.lineWidth = 15;
   ctx.beginPath();
-  ctx.moveTo(128, 256);
-  ctx.lineTo(128, 6);
+  ctx.moveTo(256, 512);
+  ctx.lineTo(256, 12);
   ctx.stroke();
 
-  bctx.strokeStyle = '#ececec';
-  bctx.lineWidth = 6;
+  ctx.strokeStyle = '#d7ff99';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(256, 512);
+  ctx.lineTo(256, 12);
+  ctx.stroke();
+
+  bctx.strokeStyle = '#f8f8f8';
+  bctx.lineWidth = 7;
   bctx.beginPath();
   bctx.moveTo(128, 256);
   bctx.lineTo(128, 6);
   bctx.stroke();
 
-  // Branching lateral veins & sub-veins
+  // Bold branching lateral veins & secondary forks readable from across the hall!
   for (let i = 0; i < 8; i++) {
-    const y = 230 - i * 28;
-    const span = 115 - i * 8;
+    const y = 468 - i * 56;
+    const span = 235 - i * 16;
     for (const side of [-1, 1]) {
-      ctx.strokeStyle = 'rgba(164, 230, 134, 0.78)';
-      ctx.lineWidth = 2.6 - i * 0.15;
+      // Subtle dark crease shadow next to each vein
+      ctx.strokeStyle = 'rgba(16, 52, 22, 0.65)';
+      ctx.lineWidth = 9 - i * 0.4;
       ctx.beginPath();
-      ctx.moveTo(128, y);
-      ctx.quadraticCurveTo(128 + side * span * 0.55, y - 16, 128 + side * span, y - 34);
+      ctx.moveTo(256, y + 3);
+      ctx.quadraticCurveTo(256 + side * span * 0.55, y - 28, 256 + side * span, y - 68);
       ctx.stroke();
 
-      bctx.strokeStyle = '#cccccc';
-      bctx.lineWidth = 2.6;
+      // Bright luminous lateral vein
+      ctx.strokeStyle = '#c8fa82';
+      ctx.lineWidth = 5.5 - i * 0.28;
+      ctx.beginPath();
+      ctx.moveTo(256, y);
+      ctx.quadraticCurveTo(256 + side * span * 0.55, y - 32, 256 + side * span, y - 72);
+      ctx.stroke();
+
+      bctx.strokeStyle = '#e6e6e6';
+      bctx.lineWidth = 3.2;
       bctx.beginPath();
-      bctx.moveTo(128, y);
-      bctx.quadraticCurveTo(128 + side * span * 0.55, y - 16, 128 + side * span, y - 34);
+      bctx.moveTo(128, y / 2);
+      bctx.quadraticCurveTo(128 + side * (span / 2) * 0.55, y / 2 - 16, 128 + side * (span / 2), y / 2 - 36);
       bctx.stroke();
 
-      // Secondary branching venation
-      ctx.strokeStyle = 'rgba(150, 218, 120, 0.42)';
-      ctx.lineWidth = 1.1;
+      // Secondary branching sub-veins
+      ctx.strokeStyle = 'rgba(198, 248, 134, 0.78)';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(128 + side * span * 0.45, y - 14);
-      ctx.lineTo(128 + side * span * 0.72, y - 4);
+      ctx.moveTo(256 + side * span * 0.44, y - 28);
+      ctx.lineTo(256 + side * span * 0.76, y - 8);
+      ctx.moveTo(256 + side * span * 0.6, y - 42);
+      ctx.lineTo(256 + side * span * 0.88, y - 34);
       ctx.stroke();
     }
   }
@@ -648,28 +717,30 @@ export function makeVeinedLeafTextures() {
   };
 }
 
-// 9. Hibiscus Velvety Veined Petal Texture (deep crimson throat -> vibrant pink-red edge)
+// 9. Hibiscus Velvety Veined Petal Texture (deep maroon-crimson throat + high-contrast radiating veins)
 export function makeHibiscusPetalTexture() {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d');
 
-  const grad = ctx.createRadialGradient(128, 240, 12, 128, 135, 220);
-  grad.addColorStop(0, '#780f27');
-  grad.addColorStop(0.28, '#c91f42');
-  grad.addColorStop(0.72, '#e83e5d');
-  grad.addColorStop(1, '#f46a82');
+  // Dramatic dark velvet throat -> rich scarlet -> luminous rose-pink ruffled outer rim
+  const grad = ctx.createRadialGradient(256, 488, 18, 256, 300, 460);
+  grad.addColorStop(0, '#3a0210');
+  grad.addColorStop(0.24, '#7d0924');
+  grad.addColorStop(0.55, '#db1f44');
+  grad.addColorStop(0.84, '#f25574');
+  grad.addColorStop(1, '#ff98ac');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Delicate radiating petal veins
-  for (let i = -8; i <= 8; i++) {
-    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 165, 180, 0.25)' : 'rgba(120, 12, 34, 0.26)';
-    ctx.lineWidth = 1.6;
+  // High-contrast radiating petal veins (burgundy grooves + pale-pink luminous streaks)
+  for (let i = -9; i <= 9; i++) {
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 204, 214, 0.55)' : 'rgba(82, 4, 20, 0.58)';
+    ctx.lineWidth = i % 2 === 0 ? 3.4 : 4.0;
     ctx.beginPath();
-    ctx.moveTo(128, 252);
-    ctx.quadraticCurveTo(128 + i * 10, 140, 128 + i * 18, 10);
+    ctx.moveTo(256, 504);
+    ctx.quadraticCurveTo(256 + i * 20, 280, 256 + i * 34, 18);
     ctx.stroke();
   }
   return configureTexture(c);
@@ -720,16 +791,17 @@ export function makePineconeScaleTextures() {
   };
 }
 
-// 11. Warm Radial Spotlight Pool Texture (for exhibit highlight pools)
+// 11. Warm Radial Spotlight Pool Texture (clearly visible warm gallery light pool on floor)
 export function makeSpotlightPoolTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 126);
-  g.addColorStop(0, 'rgba(255, 240, 198, 0.42)');
-  g.addColorStop(0.45, 'rgba(255, 232, 178, 0.18)');
-  g.addColorStop(1, 'rgba(255, 232, 178, 0)');
+  const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 126);
+  g.addColorStop(0, 'rgba(255, 244, 198, 0.78)');
+  g.addColorStop(0.38, 'rgba(255, 232, 166, 0.42)');
+  g.addColorStop(0.72, 'rgba(255, 220, 140, 0.14)');
+  g.addColorStop(1, 'rgba(255, 220, 140, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
   return configureTexture(c);

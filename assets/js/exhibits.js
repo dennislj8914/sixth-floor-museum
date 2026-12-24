@@ -58,24 +58,24 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   const petalTex = makeHibiscusPetalTexture();
   const pineconeTex = makePineconeScaleTextures();
 
-  // Weathered antique museum bone materials (never smooth plastic!)
+  // Weathered antique museum bone materials (bold visible mottling, bump & roughness variation!)
   const boneMat = new THREE.MeshStandardMaterial({
-    color: 0xf4ecd8,
+    color: 0xf2e6cc,
     map: boneTex.map,
     bumpMap: boneTex.bumpMap,
-    bumpScale: 0.024,
+    bumpScale: 0.055,
     roughnessMap: boneTex.roughnessMap,
-    roughness: 0.84,
-    metalness: 0.04
+    roughness: 0.92,
+    metalness: 0.05
   });
   const boneDarkMat = new THREE.MeshStandardMaterial({
-    color: 0xd9c9aa,
+    color: 0xc9b086,
     map: boneTex.map,
     bumpMap: boneTex.bumpMap,
-    bumpScale: 0.028,
+    bumpScale: 0.065,
     roughnessMap: boneTex.roughnessMap,
-    roughness: 0.88,
-    metalness: 0.05
+    roughness: 0.96,
+    metalness: 0.06
   });
   const socketDarkMat = new THREE.MeshStandardMaterial({ color: 0x241f1a, roughness: 0.95 });
 
@@ -124,26 +124,50 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     metalness: 0.08
   });
 
-  // Sea Life & Aquarium Materials
-  const turtleScuteMat = new THREE.MeshStandardMaterial({
-    map: turtleScuteTex.map,
-    bumpMap: turtleScuteTex.bumpMap,
-    bumpScale: 0.028,
-    roughness: 0.52,
-    metalness: 0.06
+  // Sea Life & Aquarium Materials (3 per-scute colour variations + dark seam shell base)
+  const turtleSeamBaseMat = new THREE.MeshStandardMaterial({
+    color: 0x20150b,
+    roughness: 0.94,
+    metalness: 0.02
   });
+  const turtleScuteMats = [
+    new THREE.MeshStandardMaterial({
+      color: 0xd6904a,
+      map: turtleScuteTex.map,
+      bumpMap: turtleScuteTex.bumpMap,
+      bumpScale: 0.045,
+      roughness: 0.56,
+      metalness: 0.05
+    }),
+    new THREE.MeshStandardMaterial({
+      color: 0x99914c,
+      map: turtleScuteTex.map,
+      bumpMap: turtleScuteTex.bumpMap,
+      bumpScale: 0.045,
+      roughness: 0.62,
+      metalness: 0.04
+    }),
+    new THREE.MeshStandardMaterial({
+      color: 0xb36634,
+      map: turtleScuteTex.map,
+      bumpMap: turtleScuteTex.bumpMap,
+      bumpScale: 0.045,
+      roughness: 0.54,
+      metalness: 0.06
+    })
+  ];
   const turtleRimMat = new THREE.MeshStandardMaterial({
-    color: 0xb97c46,
+    color: 0xb87e42,
     map: turtleScuteTex.map,
     bumpMap: turtleScuteTex.bumpMap,
-    bumpScale: 0.02,
-    roughness: 0.58
+    bumpScale: 0.032,
+    roughness: 0.6
   });
   const turtleSkinMat = new THREE.MeshStandardMaterial({
     map: turtleSkinTex.map,
     bumpMap: turtleSkinTex.bumpMap,
-    bumpScale: 0.022,
-    roughness: 0.72
+    bumpScale: 0.042,
+    roughness: 0.78
   });
   const waterVolumeMat = new THREE.MeshPhysicalMaterial({
     color: 0x249ec4,
@@ -173,29 +197,38 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     depthWrite: false
   });
 
-  // Botanical Materials (veined translucent leaf, velvety hibiscus petal, fibrous pinecone scales)
+  // Botanical Materials (high-contrast veined translucent leaf, dual-layer hibiscus petals, fibrous pinecone)
   const leafMat = new THREE.MeshStandardMaterial({
     map: leafTex.map,
     bumpMap: leafTex.bumpMap,
-    bumpScale: 0.02,
-    roughness: 0.42,
+    bumpScale: 0.038,
+    roughness: 0.44,
     metalness: 0.02,
-    emissive: new THREE.Color(0x183d1e),
-    emissiveIntensity: 0.22,
+    emissive: new THREE.Color(0x163c1b),
+    emissiveIntensity: 0.16,
     side: THREE.DoubleSide
   });
   const petalMat = new THREE.MeshStandardMaterial({
     map: petalTex,
+    roughness: 0.5,
+    metalness: 0.02,
+    emissive: new THREE.Color(0x28040c),
+    emissiveIntensity: 0.1,
+    side: THREE.DoubleSide
+  });
+  const innerPetalMat = new THREE.MeshStandardMaterial({
+    color: 0xffc8d2,
+    map: petalTex,
     roughness: 0.46,
     metalness: 0.02,
-    emissive: new THREE.Color(0x3a0814),
-    emissiveIntensity: 0.16,
+    emissive: new THREE.Color(0x3a0a16),
+    emissiveIntensity: 0.12,
     side: THREE.DoubleSide
   });
   const pineconeScaleMat = new THREE.MeshStandardMaterial({
     map: pineconeTex.map,
     bumpMap: pineconeTex.bumpMap,
-    bumpScale: 0.026,
+    bumpScale: 0.032,
     roughness: 0.84,
     metalness: 0.02
   });
@@ -217,11 +250,34 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     depthWrite: false
   });
 
-  // Shared Reusable Anatomical Geometries (keeps draw/memory lean!)
-  const sharedJointGeo = new THREE.SphereGeometry(1, 8, 7);
-  const sharedVertCentrumGeo = new THREE.CylinderGeometry(0.85, 1.0, 1.0, 7);
+  // Shared Reusable Anatomical Geometries (hourglass-tapered bone shafts — NO smooth cylinders!)
+  const sharedJointGeo = new THREE.SphereGeometry(1, 9, 7);
+  const sharedVertCentrumGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(1.08, -0.5),
+      new THREE.Vector2(0.84, -0.25),
+      new THREE.Vector2(0.76, 0),
+      new THREE.Vector2(0.84, 0.25),
+      new THREE.Vector2(1.08, 0.5)
+    ],
+    9
+  );
   const sharedNeuralSpineGeo = new THREE.BoxGeometry(0.32, 1.15, 0.45);
-  const sharedLimbShaftGeo = new THREE.CylinderGeometry(0.82, 0.95, 1.0, 8);
+  // Hourglass-tapered femur/humerus bone profile (flared joint epiphyses pinching to narrow mid-shaft!)
+  const sharedLimbShaftGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.45, -0.5),
+      new THREE.Vector2(1.38, -0.44),
+      new THREE.Vector2(1.18, -0.34),
+      new THREE.Vector2(0.72, -0.14),
+      new THREE.Vector2(0.64, 0.0),
+      new THREE.Vector2(0.74, 0.16),
+      new THREE.Vector2(1.22, 0.35),
+      new THREE.Vector2(1.42, 0.44),
+      new THREE.Vector2(0.45, 0.5)
+    ],
+    10
+  );
   const sharedToothGeo = new THREE.ConeGeometry(0.016, 0.055, 5);
 
   function tagExhibitTree(obj, exhibitId) {
@@ -245,17 +301,17 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
 
     if (addSpotPool && spotPoolTex) {
       const pool = new THREE.Mesh(
-        new THREE.PlaneGeometry(rx * 2.8, rz * 2.8),
+        new THREE.PlaneGeometry(rx * 3.1, rz * 3.1),
         new THREE.MeshBasicMaterial({
           map: spotPoolTex,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.95,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         })
       );
       pool.rotation.x = -Math.PI / 2;
-      pool.position.y = 0.018;
+      pool.position.y = 0.022;
       pool.userData.isShadow = true;
       parent.add(pool);
     }
@@ -388,57 +444,60 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     });
   }
 
-  // Helper: Build an articulated limb with hip/shoulder joint, upper bone, knee/elbow condyle,
-  // paired lower bone shafts, ankle joint, and fanned toe phalanges.
+  // Helper: Build an articulated limb with flared hourglass bones & double-knobbed joint condyles!
   function addArticulatedLimb(parent, x, z, totalH, thickness = 0.11, toeCount = 3) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
 
-    // Top hip/shoulder joint condyle
-    const hip = new THREE.Mesh(sharedJointGeo, boneDarkMat);
-    hip.scale.set(thickness * 1.25, thickness * 1.15, thickness * 1.25);
-    hip.position.y = totalH;
-    g.add(hip);
+    // Paired hip/shoulder joint condyle knobs
+    for (const side of [-0.55, 0.55]) {
+      const hipKnob = new THREE.Mesh(sharedJointGeo, boneDarkMat);
+      hipKnob.scale.set(thickness * 0.95, thickness * 1.05, thickness * 1.05);
+      hipKnob.position.set(side * thickness, totalH, 0);
+      g.add(hipKnob);
+    }
 
-    // Upper bone (femur / humerus) slightly angled
+    // Hourglass-tapered upper bone (femur / humerus)
     const upperH = totalH * 0.48;
     const upper = new THREE.Mesh(sharedLimbShaftGeo, boneMat);
-    upper.scale.set(thickness, upperH, thickness);
+    upper.scale.set(thickness, upperH, thickness * 1.05);
     upper.position.set(0, totalH - upperH * 0.5, 0.03);
     upper.rotation.x = -0.07;
     upper.castShadow = true;
     g.add(upper);
 
-    // Knee / elbow joint condyle
+    // Distinct paired knee / elbow joint condyle knobs
     const kneeY = totalH * 0.5;
-    const knee = new THREE.Mesh(sharedJointGeo, boneDarkMat);
-    knee.scale.set(thickness * 1.18, thickness * 1.05, thickness * 1.18);
-    knee.position.set(0, kneeY, 0.05);
-    g.add(knee);
+    for (const side of [-0.58, 0.58]) {
+      const kneeKnob = new THREE.Mesh(sharedJointGeo, boneDarkMat);
+      kneeKnob.scale.set(thickness * 0.92, thickness * 0.92, thickness * 1.08);
+      kneeKnob.position.set(side * thickness, kneeY, 0.05);
+      g.add(kneeKnob);
+    }
 
-    // Paired lower limb bones (tibia + fibula / radius + ulna)
-    const lowerH = totalH * 0.45;
+    // Paired hourglass lower limb bones (tibia + fibula / radius + ulna)
+    const lowerH = totalH * 0.44;
     const mainShaft = new THREE.Mesh(sharedLimbShaftGeo, boneMat);
-    mainShaft.scale.set(thickness * 0.82, lowerH, thickness * 0.82);
-    mainShaft.position.set(-thickness * 0.22, kneeY * 0.5, 0.02);
+    mainShaft.scale.set(thickness * 0.78, lowerH, thickness * 0.82);
+    mainShaft.position.set(-thickness * 0.34, kneeY * 0.5, 0.02);
     mainShaft.rotation.x = 0.06;
     mainShaft.castShadow = true;
     g.add(mainShaft);
 
     const sideShaft = new THREE.Mesh(sharedLimbShaftGeo, boneDarkMat);
-    sideShaft.scale.set(thickness * 0.48, lowerH * 0.96, thickness * 0.48);
-    sideShaft.position.set(thickness * 0.48, kneeY * 0.5, 0.0);
+    sideShaft.scale.set(thickness * 0.5, lowerH * 0.95, thickness * 0.52);
+    sideShaft.position.set(thickness * 0.56, kneeY * 0.5, 0.0);
     sideShaft.rotation.x = 0.06;
     g.add(sideShaft);
 
-    // Ankle & fanned toe bones
+    // Sculpted ankle & fanned toe phalanges
     const ankle = new THREE.Mesh(sharedJointGeo, boneDarkMat);
-    ankle.scale.set(thickness * 1.25, thickness * 0.72, thickness * 1.25);
+    ankle.scale.set(thickness * 1.32, thickness * 0.72, thickness * 1.25);
     ankle.position.set(0, 0.09, 0.03);
     g.add(ankle);
 
     for (let t = 0; t < toeCount; t++) {
-      const spread = (t - (toeCount - 1) / 2) * 0.36;
+      const spread = (t - (toeCount - 1) / 2) * 0.38;
       const toe = new THREE.Mesh(sharedLimbShaftGeo, boneMat);
       toe.scale.set(thickness * 0.42, thickness * 1.65, thickness * 0.42);
       toe.position.set(Math.sin(spread) * thickness * 1.25, 0.05, 0.06 + Math.cos(spread) * thickness * 1.15);
@@ -528,44 +587,75 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     addArticulatedLimb(dino, -0.46, -0.74, 1.52, 0.105, 4);
     addArticulatedLimb(dino, 0.46, -0.74, 1.52, 0.105, 4);
 
-    // Pelvis (ilium + ischium) & tall angled shoulder blades (scapulae)
-    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.34, 0.52), boneDarkMat);
-    pelvis.position.set(0, 1.52, -0.74);
-    pelvis.castShadow = true;
-    dino.add(pelvis);
-
+    // Organic sculpted Pelvis (paired curved ilium arches + pubis/ischium rods — NO rectangular boxes!)
+    const iliumGeo = new THREE.TorusGeometry(0.36, 0.085, 7, 12, Math.PI * 0.95);
     for (const side of [-1, 1]) {
-      const scapula = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.86, 0.32), boneDarkMat);
-      scapula.position.set(side * 0.52, 1.92, 0.66);
-      scapula.rotation.x = -0.22;
-      scapula.rotation.z = side * 0.16;
+      const ilium = new THREE.Mesh(iliumGeo, boneDarkMat);
+      ilium.position.set(side * 0.38, 1.56, -0.74);
+      ilium.rotation.y = Math.PI / 2;
+      ilium.scale.set(1.25, 0.75, 0.8);
+      ilium.castShadow = true;
+      dino.add(ilium);
+
+      // Pubis & ischium pelvic struts
+      const pubis = new THREE.Mesh(sharedLimbShaftGeo, boneMat);
+      pubis.scale.set(0.065, 0.56, 0.065);
+      pubis.position.set(side * 0.24, 1.28, -0.58);
+      pubis.rotation.x = 0.48;
+      pubis.rotation.z = -side * 0.32;
+      dino.add(pubis);
+
+      const ischium = new THREE.Mesh(sharedLimbShaftGeo, boneDarkMat);
+      ischium.scale.set(0.055, 0.52, 0.055);
+      ischium.position.set(side * 0.22, 1.32, -0.94);
+      ischium.rotation.x = -0.58;
+      ischium.rotation.z = -side * 0.28;
+      dino.add(ischium);
+
+      // Curved flared scapula (shoulder blade arch hugging front ribcage — NO boxes!)
+      const scapCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.48, 1.56, 0.78),
+        new THREE.Vector3(side * 0.56, 1.88, 0.66),
+        new THREE.Vector3(side * 0.36, 2.24, 0.48)
+      ]);
+      const scapula = new THREE.Mesh(new THREE.TubeGeometry(scapCurve, 8, 0.095, 7, false), boneDarkMat);
+      scapula.scale.set(0.65, 1.0, 1.35);
       scapula.castShadow = true;
       dino.add(scapula);
     }
 
     // Collect ALL dorsal, neck & tail vertebrae into instanced segmented bones
     const vertSpecs = [];
-    // 10 dorsal thoracic vertebrae + paired curved ribs
-    const ribGeoCache = new THREE.TorusGeometry(1, 0.068, 6, 12, Math.PI * 0.92);
-    for (let i = 0; i < 10; i++) {
-      const t = i / 9;
-      const z = -0.82 + t * 1.66;
-      const y = 1.54 + t * 0.4 + Math.sin(t * Math.PI) * 0.08;
-      vertSpecs.push({ x: 0, y, z, rx: Math.PI / 2 - 0.18, r: 0.13, len: 0.17, spineH: 0.28 });
+    // 11 dorsal thoracic vertebrae + 10 pairs of bold curved anatomical ribs + ventral sternum keel
+    const ribGeoCache = new THREE.TorusGeometry(1, 0.078, 7, 14, Math.PI * 0.98);
+    for (let i = 0; i < 11; i++) {
+      const t = i / 10;
+      const z = -0.82 + t * 1.68;
+      const y = 1.54 + t * 0.42 + Math.sin(t * Math.PI) * 0.1;
+      vertSpecs.push({ x: 0, y, z, rx: Math.PI / 2 - 0.18, r: 0.135, len: 0.16, spineH: 0.3 });
 
-      if (i >= 1 && i <= 8) {
-        const ribR = 0.44 + Math.sin(((i - 1) / 7) * Math.PI) * 0.28;
+      if (i >= 1 && i <= 9) {
+        const ribT = (i - 1) / 8;
+        const ribR = 0.42 + Math.sin(ribT * Math.PI) * 0.32;
         for (const side of [-1, 1]) {
           const rib = new THREE.Mesh(ribGeoCache, i % 2 === 0 ? boneMat : boneDarkMat);
-          rib.scale.set(ribR, ribR * 1.15, ribR);
-          rib.position.set(side * 0.04, y - ribR * 0.72, z);
+          rib.scale.set(ribR * 0.92, ribR * 1.18, ribR);
+          rib.position.set(side * 0.05, y - ribR * 0.72, z);
           rib.rotation.y = side > 0 ? 0 : Math.PI;
-          rib.rotation.z = side > 0 ? -0.42 : 0.42;
+          rib.rotation.z = side > 0 ? -0.38 : 0.38;
           rib.castShadow = true;
           dino.add(rib);
         }
       }
     }
+    // Curved ventral sternum / gastralia keel bar anchoring bottom of ribcage
+    const sternumCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 1.02, -0.45),
+      new THREE.Vector3(0, 0.92, 0.12),
+      new THREE.Vector3(0, 1.24, 0.72)
+    ]);
+    const sternum = new THREE.Mesh(new THREE.TubeGeometry(sternumCurve, 10, 0.06, 7, false), boneDarkMat);
+    dino.add(sternum);
 
     // 13 gracefully curving cervical (neck) vertebrae rising to y ~ 4.45m
     let nx = 0, ny = 2.02, nz = 0.9;
@@ -880,7 +970,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     }
 
     parent.add(g);
-    addDisplayBoard(parent, ex, new THREE.Vector3(-2.65, 0, 1.05), 0.2, '#3b6d8c');
+    addDisplayBoard(parent, ex, new THREE.Vector3(-2.65, 0, 1.05), 0.72, '#3b6d8c');
     addHotspotBeacon(parent, ex.id, 2.25);
   }
 
@@ -891,55 +981,104 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
   function buildAmmonite(parent, ex) {
     const topY = addStandardPedestal(parent, 1.75, 0.95, 1.4, true, 1.15, true);
 
-    // Vertex-displaced sedimentary rock slab
-    const slabGeo = displaceRockyGeometry(new THREE.BoxGeometry(1.22, 0.24, 0.88, 8, 2, 6), 0.02, 5.2, 3.3);
-    const slab = new THREE.Mesh(slabGeo, rockMat);
-    slab.position.set(0, topY + 0.14, -0.04);
-    slab.rotation.x = 0.24;
+    // Dark slate sedimentary rock backing plaque angled toward viewer so golden spiral disc pops!
+    const rockBackMat = new THREE.MeshStandardMaterial({
+      color: 0x524c44,
+      map: stoneTex.map,
+      bumpMap: stoneTex.bumpMap,
+      bumpScale: 0.04,
+      roughness: 0.94
+    });
+    const slabGeo = displaceRockyGeometry(new THREE.BoxGeometry(1.18, 0.16, 0.94, 8, 2, 6), 0.018, 5.2, 3.3);
+    const slab = new THREE.Mesh(slabGeo, rockBackMat);
+    slab.position.set(0, topY + 0.08, -0.02);
     slab.receiveShadow = true;
     parent.add(slab);
 
-    // Ribbed Logarithmic Spiral Ammonite Shell with chamber sutures (42 overlapping chambers!)
-    const spiralGroup = new THREE.Group();
-    spiralGroup.position.set(-0.08, topY + 0.56, 0.04);
-    const segGeo = new THREE.CylinderGeometry(0.92, 1.05, 0.82, 10);
-    const collarGeo = new THREE.TorusGeometry(1.0, 0.16, 6, 10);
-    const steps = 42;
-    for (let i = 0; i < steps; i++) {
-      const t = i / (steps - 1);
-      const angle = t * Math.PI * 5.4;
-      const radius = 0.045 + Math.pow(t, 1.25) * 0.39;
-      const tubeR = 0.022 + Math.pow(t, 1.3) * 0.11;
-      const cx = Math.cos(angle) * radius;
-      const cy = Math.sin(angle) * radius;
+    // Brass cradle stand holding the flat planispiral Ammonite disc cleanly upright facing viewer!
+    const cradle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 0.28, 8), brassMat);
+    cradle.position.set(0, topY + 0.18, -0.04);
+    parent.add(cradle);
 
-      const seg = new THREE.Mesh(segGeo, i % 2 === 0 ? ammoniteMat : ammoniteRibMat);
-      seg.scale.set(tubeR, tubeR * 1.15, tubeR * 0.82);
-      seg.position.set(cx, cy, 0);
-      seg.rotation.z = angle;
-      seg.castShadow = true;
-      spiralGroup.add(seg);
+    // Build TRUE PLANISPIRAL COILED AMMONITE DISC (continuous expanding ribbed logarithmic spiral tube in XY plane!)
+    function createPlanispiralGeometry() {
+      const lengthSegs = 140;
+      const radialSegs = 12;
+      const totalTurns = 3.1; // 3.1 crisp expanding whorls!
+      const positions = [];
+      const uvs = [];
+      const indices = [];
 
-      // Raised radial chamber rib collar every other whorl segment
-      if (i > 8 && i % 2 === 0) {
-        const rib = new THREE.Mesh(collarGeo, ammoniteRibMat);
-        rib.scale.set(tubeR * 0.96, tubeR * 0.96, tubeR * 0.78);
-        rib.position.set(cx, cy, 0);
-        rib.rotation.x = Math.PI / 2;
-        rib.rotation.y = -angle;
-        spiralGroup.add(rib);
+      for (let i = 0; i <= lengthSegs; i++) {
+        const u = i / lengthSegs;
+        const theta = u * Math.PI * 2 * totalTurns;
+        // Exponentially expanding logarithmic planispiral in XY plane
+        const centerR = 0.022 * Math.exp(u * 2.82); // grows from 0.022m -> 0.37m
+        const baseTubeR = 0.012 * Math.exp(u * 2.52); // grows from 0.012m -> 0.148m
+        // Sculpted 3D radial shell ribs pulsing along the whorl!
+        const ribWave = 1.0 + 0.14 * Math.sin(u * Math.PI * 2 * 44);
+        const rXY = baseTubeR * ribWave;
+        const rZ = baseTubeR * 0.68 * ribWave; // classic flattened disc whorl cross-section!
+
+        const cx = Math.cos(theta) * centerR;
+        const cy = Math.sin(theta) * centerR;
+        // Local outward radial vector in XY plane is (cos(theta), sin(theta), 0),
+        // and disc normal is (0, 0, 1).
+        const radX = Math.cos(theta);
+        const radY = Math.sin(theta);
+
+        for (let j = 0; j <= radialSegs; j++) {
+          const v = j / radialSegs;
+          const phi = v * Math.PI * 2;
+          const cosP = Math.cos(phi);
+          const sinP = Math.sin(phi);
+
+          const vx = cx + radX * cosP * rXY;
+          const vy = cy + radY * cosP * rXY;
+          const vz = sinP * rZ;
+
+          positions.push(vx, vy, vz);
+          uvs.push(u * 4.0, v);
+        }
       }
-    }
-    parent.add(spiralGroup);
 
-    // Small companion sectioned Nautilus-style chambered cutaway on right corner of slab
-    const nautilusDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.06, 14), ammoniteMat);
-    nautilusDisc.position.set(0.46, topY + 0.24, 0.22);
-    nautilusDisc.rotation.x = 0.35;
-    parent.add(nautilusDisc);
+      const stride = radialSegs + 1;
+      for (let i = 0; i < lengthSegs; i++) {
+        for (let j = 0; j < radialSegs; j++) {
+          const a = i * stride + j;
+          const b = (i + 1) * stride + j;
+          const c = (i + 1) * stride + (j + 1);
+          const d = i * stride + (j + 1);
+          indices.push(a, b, d, b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const ammoniteGroup = new THREE.Group();
+    ammoniteGroup.position.set(0, topY + 0.56, 0.04);
+    // Angle slightly toward the visitor's showcaseDir (+X/+Z) so the flat spiral face reads head-on!
+    ammoniteGroup.rotation.y = 0.35;
+    ammoniteGroup.rotation.x = -0.14;
+
+    const spiralShell = new THREE.Mesh(createPlanispiralGeometry(), ammoniteMat);
+    spiralShell.castShadow = true;
+    ammoniteGroup.add(spiralShell);
+
+    // Dark recessed umbilicus centre spiral button & crisp living-chamber aperture opening
+    const umbilicus = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), socketDarkMat);
+    ammoniteGroup.add(umbilicus);
+
+    parent.add(ammoniteGroup);
 
     animatedHooks.push((t) => {
-      spiralGroup.rotation.z = Math.sin(t * 0.65) * 0.06;
+      ammoniteGroup.rotation.z = Math.sin(t * 0.55) * 0.05;
     });
 
     addDisplayBoard(parent, ex, new THREE.Vector3(-1.75, 0, 1.05), 0.25, '#9a6830');
@@ -1129,98 +1268,160 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
       parent.add(coral);
     }
 
-    // Realistic Loggerhead Sea Turtle (蠵龜) with Individual Scute Plates & Textured Scaly Flippers!
+    // Realistic Loggerhead Sea Turtle (蠵龜) with High-Contrast Raised Scutes, Dark Seam Grooves,
+    // Tapered Hydrofoil Flippers, and Sculpted Beaked Head!
     const turtle = new THREE.Group();
     turtle.position.set(0, 1.46, 0);
     turtle.rotation.y = Math.PI / 2;
 
-    // Inner curved carapace body + pale plastron belly
-    const carapaceBase = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 10), turtleRimMat);
-    carapaceBase.scale.set(0.94, 0.42, 1.22);
+    // Dark charcoal-brown recessed seam carapace base so gaps between raised scutes read clearly!
+    const carapaceBase = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 10), turtleSeamBaseMat);
+    carapaceBase.scale.set(0.92, 0.38, 1.18);
     carapaceBase.castShadow = true;
     turtle.add(carapaceBase);
 
     const plastron = new THREE.Mesh(
       new THREE.CylinderGeometry(0.46, 0.42, 0.08, 12),
-      new THREE.MeshStandardMaterial({ color: 0xe6d39c, roughness: 0.72 })
+      new THREE.MeshStandardMaterial({ color: 0xe2cc94, roughness: 0.75 })
     );
-    plastron.scale.set(0.95, 1, 1.22);
+    plastron.scale.set(0.94, 1, 1.2);
     plastron.position.y = -0.14;
     turtle.add(plastron);
 
-    // Individual Raised Carapace Scute Plates (5 vertebral + 8 costal + 12 marginal rim scutes!)
-    const scuteGeo = new THREE.CylinderGeometry(0.15, 0.19, 0.065, 6);
+    // Proudly raised beveled hexagonal scute plates with clear dark seam channels & 3-tone variation!
+    const scuteGeo = new THREE.CylinderGeometry(0.11, 0.165, 0.075, 6);
     // 5 central vertebral scutes along spine
     for (let i = 0; i < 5; i++) {
       const t = (i - 2) / 2;
-      const sc = new THREE.Mesh(scuteGeo, turtleScuteMat);
-      sc.scale.set(1.05 - Math.abs(t) * 0.16, 1.0, 1.1);
-      sc.position.set(0, 0.24 - Math.abs(t) * 0.055, t * 0.42);
-      sc.rotation.x = t * 0.28;
+      const sc = new THREE.Mesh(scuteGeo, turtleScuteMats[i % 3]);
+      sc.scale.set(1.0 - Math.abs(t) * 0.16, 1.0, 1.04);
+      sc.position.set(0, 0.24 - Math.abs(t) * 0.065, t * 0.43);
+      sc.rotation.x = t * 0.34;
+      sc.castShadow = true;
       turtle.add(sc);
     }
-    // 8 lateral costal scutes flanking vertebral plates
+    // 8 lateral costal scutes flanking vertebral plates (clearly separated by dark seam gaps!)
     for (const side of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
         const t = (i - 1.5) / 1.5;
-        const sc = new THREE.Mesh(scuteGeo, turtleScuteMat);
-        sc.scale.set(1.1 - Math.abs(t) * 0.18, 0.95, 1.08);
-        sc.position.set(side * (0.28 - Math.abs(t) * 0.05), 0.17 - Math.abs(t) * 0.045, t * 0.38);
-        sc.rotation.z = -side * 0.42;
-        sc.rotation.x = t * 0.22;
+        const sc = new THREE.Mesh(scuteGeo, turtleScuteMats[(i + (side > 0 ? 1 : 2)) % 3]);
+        sc.scale.set(1.02 - Math.abs(t) * 0.16, 0.95, 0.98);
+        sc.position.set(side * (0.31 - Math.abs(t) * 0.05), 0.175 - Math.abs(t) * 0.05, t * 0.4);
+        sc.rotation.z = -side * 0.52;
+        sc.rotation.x = t * 0.24;
+        sc.castShadow = true;
         turtle.add(sc);
       }
     }
-    // 14 marginal rim scutes ringing shell edge
-    const margGeo = new THREE.BoxGeometry(0.14, 0.055, 0.12);
+    // 14 distinct beveled marginal rim plates ringing the dark seam border
+    const margGeo = new THREE.BoxGeometry(0.115, 0.055, 0.105);
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
-      const mg = new THREE.Mesh(margGeo, turtleRimMat);
-      mg.position.set(Math.sin(a) * 0.54, -0.02, Math.cos(a) * 0.69);
+      const mg = new THREE.Mesh(margGeo, turtleScuteMats[i % 3]);
+      mg.position.set(Math.sin(a) * 0.54, -0.015, Math.cos(a) * 0.68);
       mg.rotation.y = a;
       turtle.add(mg);
     }
 
-    // Sculpted scaly head with hooked beak & glossy eyes
+    // Sculpted Textured Loggerhead Head (neck folds, armored crown plate, hooked beak, dark mouth line & eyelids!)
     const head = new THREE.Group();
-    head.position.set(0, -0.02, 0.84);
-    const skullMesh = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), turtleSkinMat);
-    skullMesh.scale.set(0.95, 0.84, 1.18);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.16, 6), turtleRimMat);
-    beak.rotation.x = Math.PI / 2 + 0.22;
-    beak.position.set(0, -0.04, 0.22);
-    head.add(skullMesh, beak);
+    head.position.set(0, -0.02, 0.78);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.22, 8), turtleSkinMat);
+    neck.rotation.x = Math.PI / 2;
+    neck.position.set(0, -0.01, -0.06);
 
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.12, metalness: 0.2 });
-    for (const s of [-0.14, 0.14]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 7, 7), eyeMat);
-      eye.position.set(s, 0.04, 0.14);
-      head.add(eye);
+    const skullMesh = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), turtleSkinMat);
+    skullMesh.scale.set(0.95, 0.82, 1.15);
+    skullMesh.position.set(0, 0.01, 0.1);
+
+    // Armored dorsal head scale plate
+    const crownPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.04, 6), turtleScuteMats[0]);
+    crownPlate.position.set(0, 0.15, 0.1);
+
+    // Sculpted hooked upper beak, lower jaw, and dark recessed mouth line!
+    const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.18, 7), turtleRimMat);
+    upperBeak.scale.set(1.0, 1.0, 0.65);
+    upperBeak.rotation.x = Math.PI / 2 + 0.25;
+    upperBeak.position.set(0, 0.0, 0.3);
+
+    const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.022, 0.18), socketDarkMat);
+    mouthLine.position.set(0, -0.048, 0.25);
+
+    const lowerJaw = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.15, 7), turtleSkinMat);
+    lowerJaw.scale.set(1.0, 1.0, 0.55);
+    lowerJaw.rotation.x = Math.PI / 2 + 0.08;
+    lowerJaw.position.set(0, -0.075, 0.27);
+    head.add(neck, skullMesh, crownPlate, upperBeak, mouthLine, lowerJaw);
+
+    // Sculpted eyelids + amber iris ring + glossy black pupil
+    const irisMat = new THREE.MeshStandardMaterial({ color: 0x8f5b22, roughness: 0.3 });
+    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0d0d0d, roughness: 0.08, metalness: 0.25 });
+    for (const s of [-1, 1]) {
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 7), turtleSkinMat);
+      lid.scale.set(0.85, 0.72, 1.15);
+      lid.position.set(s * 0.14, 0.062, 0.19);
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 7), irisMat);
+      iris.position.set(s * 0.145, 0.045, 0.2);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.026, 7, 7), pupilMat);
+      pupil.position.set(s * 0.165, 0.045, 0.215);
+      head.add(lid, iris, pupil);
     }
     turtle.add(head);
 
-    // Tapered organic scaly paddle front flippers (2-segment swept oar shape)
+    // Tapered Sculpted Hydrofoil Paddle Front Flippers with Leading-Edge Scales (NO flat plain strips!)
+    const flipperShape = new THREE.Shape();
+    flipperShape.moveTo(0, -0.13);
+    flipperShape.quadraticCurveTo(0.32, -0.15, 0.62, -0.08);
+    flipperShape.quadraticCurveTo(0.86, -0.02, 0.94, 0.03);
+    flipperShape.quadraticCurveTo(0.74, 0.14, 0.36, 0.16);
+    flipperShape.quadraticCurveTo(0.12, 0.15, 0, 0.12);
+    flipperShape.closePath();
+    const flipperGeo = new THREE.ExtrudeGeometry(flipperShape, {
+      depth: 0.048,
+      bevelEnabled: true,
+      bevelThickness: 0.018,
+      bevelSize: 0.016,
+      bevelSegments: 2
+    });
+    // Taper thickness toward flipper tip & give gentle downward paddle arch
+    const fp = flipperGeo.attributes.position;
+    for (let i = 0; i < fp.count; i++) {
+      const fx = fp.getX(i);
+      const fz = fp.getZ(i) - 0.024;
+      const t = Math.max(0, Math.min(1, fx / 0.94));
+      fp.setZ(i, fz * (1.15 - t * 0.65) - t * t * 0.08);
+    }
+    fp.needsUpdate = true;
+    flipperGeo.computeVertexNormals();
+
     const flippers = [];
     for (const s of [-1, 1]) {
       const pivot = new THREE.Group();
-      pivot.position.set(s * 0.46, -0.05, 0.36);
-      const innerFin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.085, 0.26), turtleSkinMat);
-      innerFin.position.set(s * 0.22, 0, -0.02);
-      innerFin.rotation.y = -s * 0.26;
-      const outerFin = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.52, 6), turtleSkinMat);
-      outerFin.scale.set(1.0, 1.0, 0.32);
-      outerFin.rotation.z = -s * Math.PI / 2;
-      outerFin.rotation.y = -s * 0.48;
-      outerFin.position.set(s * 0.62, -0.01, -0.14);
-      pivot.add(innerFin, outerFin);
+      pivot.position.set(s * 0.44, -0.05, 0.38);
+      const fin = new THREE.Mesh(flipperGeo, turtleSkinMat);
+      fin.rotation.x = Math.PI / 2;
+      if (s < 0) fin.scale.x = -1;
+      fin.rotation.z = -s * 0.34;
+      fin.castShadow = true;
+      pivot.add(fin);
+
+      // Raised dark keratin scale nodules along flipper leading edge
+      for (let k = 0; k < 4; k++) {
+        const sc = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.07), turtleScuteMats[2]);
+        sc.position.set(s * (0.18 + k * 0.17), 0.02, 0.11 - k * 0.055);
+        sc.rotation.y = -s * 0.34;
+        pivot.add(sc);
+      }
       turtle.add(pivot);
       flippers.push({ pivot, side: s });
     }
-    // Hind flippers & short tail
+    // Tapered hind flippers
     for (const s of [-1, 1]) {
-      const hind = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.22), turtleSkinMat);
-      hind.position.set(s * 0.36, -0.08, -0.68);
-      hind.rotation.y = s * 0.5;
+      const hind = new THREE.Mesh(flipperGeo, turtleSkinMat);
+      hind.scale.set(s * 0.45, 0.55, 0.75);
+      hind.rotation.x = Math.PI / 2;
+      hind.rotation.z = s * 0.65;
+      hind.position.set(s * 0.28, -0.08, -0.62);
       turtle.add(hind);
     }
     parent.add(turtle);
@@ -1419,12 +1620,24 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     blade.castShadow = true;
     leafGroup.add(blade);
 
-    // Raised 3D botanical midrib & secondary lateral vein ribs for tactile depth
-    const veinMat = new THREE.MeshStandardMaterial({ color: 0x8fd67c, roughness: 0.52 });
-    const midVein = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.022, 0.96, 6), veinMat);
-    midVein.position.set(0, 0.18, 0.025);
+    // Raised 3D botanical midrib & 5 pairs of branching lateral vein ribs for clear depth at 3m!
+    const veinMat = new THREE.MeshStandardMaterial({ color: 0xbef578, roughness: 0.48 });
+    const midVein = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.024, 0.98, 6), veinMat);
+    midVein.position.set(0, 0.18, 0.028);
     midVein.rotation.x = -0.28;
     leafGroup.add(midVein);
+
+    for (let i = 0; i < 5; i++) {
+      const vy = -0.18 + i * 0.17;
+      const vLen = 0.34 - i * 0.045;
+      for (const side of [-1, 1]) {
+        const latVein = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.011, vLen, 5), veinMat);
+        latVein.position.set(side * vLen * 0.42, vy + 0.18, 0.032 - (vy + 0.18) * 0.27);
+        latVein.rotation.z = -side * 0.88;
+        latVein.rotation.x = -0.28;
+        leafGroup.add(latVein);
+      }
+    }
 
     parent.add(leafGroup);
     addDisplayBoard(parent, ex, new THREE.Vector3(-1.75, 0, 1.0), 0.25, '#2e7d47');
@@ -1457,26 +1670,32 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     stem.castShadow = true;
     parent.add(stem);
 
-    const foliageGeo = new THREE.PlaneGeometry(0.55, 0.74, 4, 4);
+    const foliageGeo = new THREE.PlaneGeometry(0.62, 0.84, 5, 5);
     const fPos = foliageGeo.attributes.position;
     for (let i = 0; i < fPos.count; i++) {
       const fx = fPos.getX(i);
       const fy = fPos.getY(i);
-      fPos.setZ(i, -fy * fy * 0.35 + Math.abs(fx) * 0.12);
+      const t = (fy + 0.42) / 0.84;
+      const taper = Math.sin(t * Math.PI * 0.92 + 0.12);
+      fPos.setX(i, fx * taper);
+      fPos.setZ(i, -fy * fy * 0.26 + Math.abs(fx) * 0.1);
     }
+    fPos.needsUpdate = true;
     foliageGeo.computeVertexNormals();
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2;
       const lf = new THREE.Mesh(foliageGeo, leafMat);
-      lf.position.set(Math.cos(a) * 0.52, 1.16 + (i % 2) * 0.12, Math.sin(a) * 0.52);
-      lf.rotation.set(-0.95, -a + Math.PI / 2, 0);
+      lf.position.set(Math.cos(a) * 0.58, 1.2 + (i % 2) * 0.12, Math.sin(a) * 0.58);
+      // Angled ~42° outward so the bright veined upper faces read clearly to visitors!
+      lf.rotation.set(-0.62, -a + Math.PI / 2, 0);
+      lf.castShadow = true;
       parent.add(lf);
     }
 
-    // Layered Hibiscus Blossom: sculpted ruffled overlapping petals + central staminal column!
+    // Layered Hibiscus Blossom: TWO clearly distinct ruffled rounded-fan petal layers + curved staminal column!
     const blossom = new THREE.Group();
-    blossom.position.set(-0.08, 1.9, 0);
-    blossom.rotation.z = 0.42;
+    blossom.position.set(-0.1, 1.94, 0);
+    blossom.rotation.z = 0.55;
 
     // Green calyx sepals underneath blossom
     for (let i = 0; i < 5; i++) {
@@ -1488,57 +1707,86 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
       blossom.add(sepal);
     }
 
-    // Build curved ruffled hibiscus petal geometry (UV v=0 at crimson throat, v=1 at scalloped rim!)
-    const petalGeo = new THREE.PlaneGeometry(0.64, 0.72, 6, 6);
+    // Wide rounded-fan ruffled hibiscus petal geometry (NOT pointed stars — true broad overlapping hibiscus petals!)
+    const petalGeo = new THREE.PlaneGeometry(0.76, 0.78, 10, 8);
     const pAttr = petalGeo.attributes.position;
     for (let i = 0; i < pAttr.count; i++) {
       const px = pAttr.getX(i);
-      const py = pAttr.getY(i) + 0.36; // shift pivot to petal base (y: 0..0.72)
-      const t = py / 0.72;
-      // Narrow at base, wide heart-shaped fan at outer margin + delicate ruffled wave
-      const fanX = px * (0.22 + Math.sin(t * Math.PI * 0.78) * 0.95);
-      const cupZ = Math.sin(t * Math.PI * 0.85) * 0.14 - t * t * 0.12 + Math.sin(px * 14) * 0.025 * t;
+      const py = pAttr.getY(i) + 0.39; // pivot at throat base (y: 0..0.78)
+      const t = py / 0.78;
+      // Broad rounded heart-fan silhouette widening generously toward scalloped outer edge
+      const widthEnvelope = 0.16 + Math.pow(Math.sin(t * Math.PI * 0.72), 0.75) * 1.08;
+      const fanX = px * widthEnvelope;
+      // Ruffled wavy petal margin + deep natural cup curvature
+      const ruffle = Math.sin((px / 0.38) * Math.PI * 2.5) * 0.048 * t * t;
+      const cupZ = Math.sin(t * Math.PI * 0.8) * 0.18 - t * t * 0.15 + ruffle;
       pAttr.setXYZ(i, fanX, py, cupZ);
     }
     pAttr.needsUpdate = true;
     petalGeo.computeVertexNormals();
 
-    // 5 main overlapping outer petals + 5 slightly steeper inner layered petals for lush depth!
+    // Outer layer: 5 wide overlapping deep-crimson-throated petals splayed open
+    // Inner layer: 5 offset brighter rose-coral cupped petals clearly raised above outer layer!
     for (let layer = 0; layer < 2; layer++) {
+      const mat = layer === 0 ? petalMat : innerPetalMat;
       for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 + layer * 0.62;
+        const a = (i / 5) * Math.PI * 2 + layer * 0.628;
         const pPivot = new THREE.Group();
         pPivot.rotation.y = a;
-        const petal = new THREE.Mesh(petalGeo, petalMat);
-        petal.rotation.x = layer === 0 ? 1.18 : 0.88;
-        petal.scale.setScalar(layer === 0 ? 1.05 : 0.76);
+        const petal = new THREE.Mesh(petalGeo, mat);
+        petal.position.y = layer * 0.06;
+        petal.rotation.x = layer === 0 ? 1.16 : 0.74;
+        petal.scale.setScalar(layer === 0 ? 1.08 : 0.78);
         petal.castShadow = true;
         pPivot.add(petal);
         blossom.add(pPivot);
       }
     }
 
-    // Iconic tall central staminal column with golden anthers & 5 velvety crimson stigma pads!
-    const colMat = new THREE.MeshStandardMaterial({ color: 0xe84862, roughness: 0.42 });
-    const stamenCol = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.052, 0.88, 10), colMat);
-    stamenCol.position.y = 0.44;
+    // Gracefully CURVED tapering crimson-to-cream staminal column (NOT a straight yellow cylinder!)
+    const colCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.0, 0),
+      new THREE.Vector3(0.03, 0.32, 0.02),
+      new THREE.Vector3(0.09, 0.66, 0.05),
+      new THREE.Vector3(0.14, 0.94, 0.06)
+    ]);
+    const stamenCol = new THREE.Mesh(
+      new THREE.TubeGeometry(colCurve, 14, 0.034, 8, false),
+      new THREE.MeshStandardMaterial({ color: 0xd93250, roughness: 0.42 })
+    );
     blossom.add(stamenCol);
 
-    const antherMat = new THREE.MeshStandardMaterial({ color: 0xffc629, roughness: 0.45, emissive: 0x3b2600, emissiveIntensity: 0.2 });
-    const antherGeo = new THREE.SphereGeometry(0.036, 7, 6);
-    for (let i = 0; i < 18; i++) {
-      const t = i / 17;
-      const a = i * 2.39996; // golden angle phyllotaxis!
-      const r = 0.068 + (i % 2) * 0.022;
+    // Lush bushy cluster of 28 golden pollen anthers on delicate radiating filaments along upper third!
+    const antherMat = new THREE.MeshStandardMaterial({
+      color: 0xffc824,
+      roughness: 0.48,
+      emissive: 0x4a2e00,
+      emissiveIntensity: 0.25
+    });
+    const filMat = new THREE.MeshStandardMaterial({ color: 0xf7b8c4, roughness: 0.5 });
+    const antherGeo = new THREE.SphereGeometry(0.032, 7, 6);
+    const filGeo = new THREE.CylinderGeometry(0.005, 0.006, 0.095, 5);
+    for (let i = 0; i < 28; i++) {
+      const t = 0.52 + (i / 27) * 0.42;
+      const pt = colCurve.getPoint(t);
+      const a = i * 2.39996;
+      const fil = new THREE.Mesh(filGeo, filMat);
+      fil.position.set(pt.x + Math.cos(a) * 0.048, pt.y, pt.z + Math.sin(a) * 0.048);
+      fil.rotation.z = -Math.cos(a) * 1.1;
+      fil.rotation.x = Math.sin(a) * 1.1;
       const anther = new THREE.Mesh(antherGeo, antherMat);
-      anther.position.set(Math.cos(a) * r, 0.56 + t * 0.25, Math.sin(a) * r);
-      blossom.add(anther);
+      anther.scale.set(1.25, 0.85, 0.85);
+      anther.position.set(pt.x + Math.cos(a) * 0.092, pt.y + 0.015, pt.z + Math.sin(a) * 0.092);
+      blossom.add(fil, anther);
     }
-    const stigmaMat = new THREE.MeshStandardMaterial({ color: 0x991229, roughness: 0.85 });
+
+    // 5 velvety deep-crimson bulbous stigma pads crowning the curved tip
+    const tipPt = colCurve.getPoint(1.0);
+    const stigmaMat = new THREE.MeshStandardMaterial({ color: 0x7a081e, roughness: 0.9 });
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.034, 7, 6), stigmaMat);
-      pad.position.set(Math.cos(a) * 0.042, 0.9, Math.sin(a) * 0.042);
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 7), stigmaMat);
+      pad.position.set(tipPt.x + Math.cos(a) * 0.046, tipPt.y + 0.02, tipPt.z + Math.sin(a) * 0.046);
       blossom.add(pad);
     }
 
@@ -1586,6 +1834,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
     scaleInst.castShadow = true;
 
     const dummy = new THREE.Object3D();
+    const scaleColor = new THREE.Color();
     let idx = 0;
     for (let r = 0; r < ringCounts.length; r++) {
       const t = r / (ringCounts.length - 1); // 0 bottom -> 1 apex
@@ -1602,10 +1851,21 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null) {
         dummy.rotateX(openTilt);
         dummy.scale.set(scaleSize, scaleSize, scaleSize);
         dummy.updateMatrix();
-        scaleInst.setMatrixAt(idx++, dummy.matrix);
+        scaleInst.setMatrixAt(idx, dummy.matrix);
+
+        // Natural per-scale woody colour variation (darker chestnut base -> weathered warm tan tips)
+        const shade = 0.78 + t * 0.22 + (((idx * 37) % 11) - 5) * 0.032;
+        scaleColor.setRGB(
+          Math.min(1.15, shade * 1.06),
+          Math.min(1.05, shade * 0.96),
+          Math.min(0.98, shade * 0.84)
+        );
+        scaleInst.setColorAt(idx, scaleColor);
+        idx++;
       }
     }
     scaleInst.instanceMatrix.needsUpdate = true;
+    if (scaleInst.instanceColor) scaleInst.instanceColor.needsUpdate = true;
     cone.add(scaleInst);
     parent.add(cone);
 
