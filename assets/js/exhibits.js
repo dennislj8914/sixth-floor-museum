@@ -7,6 +7,8 @@ export function buildExhibits(scene, colliders, shadowTex) {
   const animatedHooks = [];
   const beacons = new Map();
   const boardPositions = new Map();
+  const exhibitBoxes = new Map();
+  const boardBoxes = new Map();
 
   // Shared materials for crisp low-poly storybook aesthetics
   const boneMat = new THREE.MeshLambertMaterial({ color: 0xf0e6d2 });
@@ -39,6 +41,7 @@ export function buildExhibits(scene, colliders, shadowTex) {
     );
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = 0.015;
+    disc.userData.isShadow = true;
     parent.add(disc);
   }
 
@@ -82,6 +85,7 @@ export function buildExhibits(scene, colliders, shadowTex) {
     const boardGroup = new THREE.Group();
     boardGroup.position.copy(localPos);
     boardGroup.rotation.y = rotY;
+    boardGroup.userData.isBoard = true;
 
     // Stand post
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.05, 8), greenTrimMat);
@@ -118,6 +122,7 @@ export function buildExhibits(scene, colliders, shadowTex) {
   function addHotspotBeacon(parent, exhibitId, yPos) {
     const g = new THREE.Group();
     g.position.set(0, yPos, 0);
+    g.userData.isBeacon = true;
 
     const mat = new THREE.MeshBasicMaterial({ color: 0xf4b942 });
     const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), mat);
@@ -1153,6 +1158,31 @@ export function buildExhibits(scene, colliders, shadowTex) {
     if (builder) builder(group, ex);
     tagExhibitTree(group, ex.id);
     scene.add(group);
+    group.updateMatrixWorld(true);
+
+    // Compute real world-space Box3 for the exhibit (sculpture + pedestal) and its sign board separately
+    const exBox = new THREE.Box3();
+    const bdBox = new THREE.Box3();
+    group.traverse((child) => {
+      if (!child.isMesh || child.userData.isShadow) return;
+      let isBoard = false;
+      let isBeacon = false;
+      let cur = child;
+      while (cur && cur !== group) {
+        if (cur.userData.isBoard) isBoard = true;
+        if (cur.userData.isBeacon) isBeacon = true;
+        cur = cur.parent;
+      }
+      if (isBeacon) return;
+      const meshBox = new THREE.Box3().setFromObject(child);
+      if (isBoard) {
+        bdBox.union(meshBox);
+      } else {
+        exBox.union(meshBox);
+      }
+    });
+    if (!exBox.isEmpty()) exhibitBoxes.set(ex.id, exBox);
+    if (!bdBox.isEmpty()) boardBoxes.set(ex.id, bdBox);
 
     colliders.push({
       minX: ex.pos.x - ex.collider.halfX,
@@ -1179,6 +1209,8 @@ export function buildExhibits(scene, colliders, shadowTex) {
   return {
     interactables,
     boardPositions,
+    exhibitBoxes,
+    boardBoxes,
     update,
     setExhibitCollectedVisual
   };

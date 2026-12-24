@@ -332,7 +332,12 @@ const paperTour = new PaperPlaneTour(scene, arch.colliders, {
     $('congrats-sub').textContent = `你已完成 ${progress.completedTours.size} / ${TOURS.length} 條主題導賞路線，歡迎繼續探索其他展廳！`;
     openModal('modal-congrats');
   }
-}, exhibitSystem.boardPositions);
+}, {
+  camera,
+  boardPositions: exhibitSystem.boardPositions,
+  exhibitBoxes: exhibitSystem.exhibitBoxes,
+  boardBoxes: exhibitSystem.boardBoxes
+});
 
 // ============================================================================
 // Controls Setup
