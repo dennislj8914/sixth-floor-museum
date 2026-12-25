@@ -554,7 +554,7 @@ export function buildArchitecture(scene) {
     const dirTex = makeSignTexture({
       badge: '展館方向指示',
       title: '← 動物生態廳 ｜ ↑ 巨龍骨架廳 ｜ 植物溫室廳 →',
-      subtitle: '左下 S1 能源小偵探 · 右下 S2 隔熱小專家 · 前方中央：布氏長頸巨龍',
+      subtitle: '左下 S1 能源小偵探 · 右下 S2 隔熱小專家 · 前方中央：泰坦巨龍（無畏龍）',
       bg: '#215541',
       fg: '#fffaf0',
       accent: '#f5cc70',

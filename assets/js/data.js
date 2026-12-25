@@ -121,8 +121,8 @@ export const EXPLORATIONS = [
 export const EXHIBITS = [
   {
     id: 'brachiosaurus',
-    name: '布氏長頸巨龍骨架',
-    shortName: '長頸龍骨架',
+    name: '泰坦巨龍（無畏龍）骨架',
+    shortName: '泰坦巨龍（無畏龍）',
     hall: '中央科學大堂',
     category: '化石與標本',
     modelType: 'brachiosaurus',
@@ -132,10 +132,10 @@ export const EXHIBITS = [
     showcaseDir: { x: 0.48, z: 0.88 },
     isLongProfile: true,
     collider: { halfX: 2.75, halfZ: 2.75 },
-    tags: ['中央鎮館之寶', '植食恐龍', '侏羅紀', '巨龍尋蹤'],
-    description: '布氏長頸巨龍生活在約一億五千萬年前的侏羅紀，是體型十分龐大的植食性恐龍。牠擁有修長的頸部和較長的前肢，就像遠古時代的「巨型長頸鹿」，能輕鬆吃到高大樹冠上的嫩葉。',
-    funFact: '長頸龍的頸部由十多塊中空的頸椎骨組成，既堅固又不會太重！',
-    boardLines: ['時期：侏羅紀晚期', '食性：植食性（樹冠嫩葉）', '特徵：前肢比後肢長，頸部高聳']
+    tags: ['中央鎮館之寶', '泰坦巨龍類', '植食恐龍', '真實化石掃描', '巨龍尋蹤'],
+    description: '泰坦巨龍（無畏龍）屬於泰坦巨龍類植食性恐龍，是地球歷史上體型最龐大的陸地動物之一，全身長度超過 26 米，相當於兩輛雙層巴士首尾相接！展廳中這座立體模型是根據真實恐龍化石骨架進行 3D 掃描重建而成的。',
+    funFact: '「無畏龍」（Dreadnoughtus）這個名字意思是「無所畏懼」，因為牠體型巨大得幾乎沒有天敵！',
+    boardLines: ['分類：泰坦巨龍類（植食性恐龍）', '體長：超過 26 米，史上最大陸地動物之一', '模型：根據真實恐龍化石骨架 3D 掃描製作']
   },
   {
     id: 'triceratops',
@@ -578,8 +578,8 @@ export const TOURS = [
     stops: [
       {
         exhibitId: 'brachiosaurus',
-        label: '長頸龍骨架',
-        narration: '第一站是大堂中央的「長頸龍骨架」！抬頭看看布氏長頸巨龍高聳的脖子，牠能輕鬆品嚐高大樹冠上的嫩葉！'
+        label: '泰坦巨龍（無畏龍）',
+        narration: '第一站是大堂中央的「泰坦巨龍（無畏龍）」！牠是體長超過 26 米的泰坦巨龍類巨獸，這座展品更是根據真實化石骨架掃描而成！'
       },
       {
         exhibitId: 'dino_egg',

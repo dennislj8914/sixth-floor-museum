@@ -248,6 +248,23 @@ function projectMeshesToNDC(meshes, cam) {
           }
         }
       }
+    } else if (mesh.userData.isHighPolyScan && mesh.geometry.attributes.position) {
+      // Sample actual mesh vertices for high-poly scans so rotated sub-mesh AABBs never bloat NDC bounds
+      const posAttr = mesh.geometry.attributes.position;
+      const stride = Math.max(1, Math.floor(posAttr.count / 160));
+      for (let i = 0; i < posAttr.count; i += stride) {
+        v.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
+        camSpace.copy(v).applyMatrix4(cam.matrixWorldInverse);
+        if (camSpace.z > -cam.near) allInFront = false;
+        v.project(cam);
+        if (v.x < minX) minX = v.x;
+        if (v.x > maxX) maxX = v.x;
+        if (v.y < minY) minY = v.y;
+        if (v.y > maxY) maxY = v.y;
+        if (v.z < minZ) minZ = v.z;
+        if (v.z > maxZ) maxZ = v.z;
+        count++;
+      }
     } else {
       for (const x of xs) {
         for (const y of ys) {

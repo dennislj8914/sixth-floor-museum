@@ -988,3 +988,23 @@ body {
     height: 34px;
   }
 }
+
+.credits-box {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f5efe0;
+  border: 1px solid rgba(40, 102, 78, 0.22);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-muted);
+}
+
+.credits-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.credits-list li {
+  margin: 3px 0;
+}

@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import {
   MUSEUM_INFO,
   STATIONS,
@@ -232,13 +233,75 @@ for (const [lx, ly, lz, col, inten, dist] of wingLights) {
 }
 
 // ============================================================================
-// Build Museum Architecture & All 21 Exhibits
+// Build Museum Architecture, Preload 5 Real Specimen GLBs & Build 21 Exhibits
 // ============================================================================
-setLoadingProgress(48, '正在建造升降機大堂、中央大堂與三個展廳…');
+setLoadingProgress(22, '正在建造升降機大堂、中央大堂與三個展廳…');
 const arch = buildArchitecture(scene);
 
-setLoadingProgress(76, '正在擺放恐龍骨架、科學站 S1–S5 與探索點 X1–X8…');
-const exhibitSystem = buildExhibits(scene, arch.colliders, arch.shadowTex, arch.spotPoolTex);
+const SPECIMEN_GLBS = [
+  { id: 'brachiosaurus', url: './assets/models/sauropod-skeleton.glb', bytes: 6595496, label: '泰坦巨龍（無畏龍）' },
+  { id: 'triceratops', url: './assets/models/triceratops-skeleton.glb', bytes: 1664348, label: '三角龍骨架' },
+  { id: 'ichthyosaur', url: './assets/models/ichthyosaur-fossil.glb', bytes: 3741284, label: '魚龍化石' },
+  { id: 'ammonite', url: './assets/models/ammonite-fossil.glb', bytes: 906572, label: '菊石化石' },
+  { id: 'sea_turtle', url: './assets/models/sea-turtle.glb', bytes: 3775304, label: '蠵龜標本' }
+];
+
+async function preloadSpecimenModels() {
+  const loader = new GLTFLoader();
+  const loadedMap = new Map();
+  const totalBytes = SPECIMEN_GLBS.reduce((sum, m) => sum + m.bytes, 0);
+  const progressBytes = new Map(SPECIMEN_GLBS.map((m) => [m.id, 0]));
+  let completedCount = 0;
+
+  const updateModelProgress = () => {
+    let loaded = 0;
+    for (const v of progressBytes.values()) loaded += v;
+    const ratio = Math.min(1, loaded / totalBytes);
+    const pct = Math.round(25 + ratio * 65);
+    const modelPct = Math.round(ratio * 100);
+    setLoadingProgress(pct, `正在載入展品模型（${completedCount}/${SPECIMEN_GLBS.length} · ${modelPct}%）…`);
+  };
+
+  updateModelProgress();
+
+  await Promise.all(
+    SPECIMEN_GLBS.map(
+      (spec) =>
+        new Promise((resolve) => {
+          loader.load(
+            spec.url,
+            (gltf) => {
+              loadedMap.set(spec.id, gltf.scene);
+              progressBytes.set(spec.id, spec.bytes);
+              completedCount += 1;
+              updateModelProgress();
+              resolve();
+            },
+            (xhr) => {
+              const cur = xhr && xhr.lengthComputable && xhr.total > 0
+                ? (xhr.loaded / xhr.total) * spec.bytes
+                : Math.min(spec.bytes * 0.95, (xhr && xhr.loaded) || 0);
+              progressBytes.set(spec.id, Math.max(progressBytes.get(spec.id) || 0, cur));
+              updateModelProgress();
+            },
+            (err) => {
+              console.warn(`[models] Failed to load ${spec.url}, falling back to procedural build:`, err);
+              progressBytes.set(spec.id, spec.bytes);
+              completedCount += 1;
+              updateModelProgress();
+              resolve();
+            }
+          );
+        })
+    )
+  );
+  return loadedMap;
+}
+
+const loadedModels = await preloadSpecimenModels();
+
+setLoadingProgress(92, '正在擺放恐龍骨架、科學站 S1–S5 與探索點 X1–X8…');
+const exhibitSystem = buildExhibits(scene, arch.colliders, arch.shadowTex, arch.spotPoolTex, loadedModels);
 
 loadProgress();
 for (const id of progress.collected) {
