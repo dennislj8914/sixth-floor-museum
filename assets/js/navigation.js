@@ -392,13 +392,25 @@ export class PaperPlaneTour {
   }
 
   _getShowcaseEyeY(ex, coreCenter, hDist) {
-    // Elevated high three-quarter viewpoint (~32.5 deg depression) for Sea Turtle so the
-    // 5-vertebral & 5-pair costal carapace layout reads clearly without foreshortening!
+    // Elevated high three-quarter viewpoint (~32.5 deg depression) for Sea Turtle
     if (ex.id === 'sea_turtle') {
       const depRad = THREE.MathUtils.degToRad(32.5);
-      return THREE.MathUtils.clamp(coreCenter.y + hDist * Math.tan(depRad), 2.75, 3.65);
+      return THREE.MathUtils.clamp(coreCenter.y + hDist * Math.tan(depRad), 2.5, 3.65);
+    }
+    // Elevated specimen-table viewpoint (~35 deg depression) for the flat disarticulated Triceratops table!
+    if (ex.id === 'triceratops') {
+      const depRad = THREE.MathUtils.degToRad(35.0);
+      return THREE.MathUtils.clamp(coreCenter.y + hDist * Math.tan(depRad), 2.8, 4.4);
     }
     return ARRIVAL_EYE_Y;
+  }
+
+  _getTargetFillSpec(ex) {
+    // Ichthyosaur: pull back so whole fossil slab + tilted museum stand fit cleanly (~0.72 coreW)
+    if (ex.id === 'ichthyosaur') return { minFill: 0.68, peakFill: 0.72, liveMin: 0.68, maxNdcBound: 0.78, tightPeak: true };
+    // Triceratops specimen table: whole flat fossil table cleanly framed from above (~0.80 coreW)
+    if (ex.id === 'triceratops') return { minFill: 0.75, peakFill: 0.8, liveMin: 0.76, maxNdcBound: 0.82, tightPeak: true };
+    return { minFill: 0.95, peakFill: 1.08, liveMin: 0.9, maxNdcBound: 0.88, tightPeak: false };
   }
 
   _computeShowcaseSpot(ex) {
@@ -484,8 +496,11 @@ export class PaperPlaneTour {
         const targetY =
           ex.id === 'sea_turtle'
             ? coreCenter.y + 0.04
+            : ex.id === 'triceratops'
+            ? coreCenter.y
             : coreCenter.y + Math.min(0.18, coreSize.y * 0.06);
-        const basePitch = THREE.MathUtils.clamp(Math.atan2(targetY - spotEyeY, hDist), -0.68, 0.38);
+        const basePitch = THREE.MathUtils.clamp(Math.atan2(targetY - spotEyeY, hDist), -0.72, 0.38);
+        const fillSpec = this._getTargetFillSpec(ex);
 
         for (const panDeg of panAnglesDeg) {
           const yaw = baseYaw + THREE.MathUtils.degToRad(panDeg);
@@ -498,12 +513,13 @@ export class PaperPlaneTour {
 
           const coreProj = this._projectExhibitCore(ex.id, testCam, coreBox);
           if (!coreProj.allInFront) continue;
-          // Hard constraint: ALL core exhibit geometry within [-0.88, 0.88] NDC (margin inside ±0.90)
+          // Hard constraint: ALL core exhibit geometry within [-bound, +bound] NDC
+          const nb = fillSpec.maxNdcBound;
           if (
-            coreProj.minX < -0.88 ||
-            coreProj.maxX > 0.88 ||
-            coreProj.minY < -0.88 ||
-            coreProj.maxY > 0.88
+            coreProj.minX < -nb ||
+            coreProj.maxX > nb ||
+            coreProj.minY < -nb ||
+            coreProj.maxY > nb
           ) {
             continue;
           }
@@ -523,13 +539,11 @@ export class PaperPlaneTour {
 
           const coreWidthNDC = coreProj.maxX - coreProj.minX;
           const coreHeightNDC = coreProj.maxY - coreProj.minY;
-          // Real target: CORE specimen projected width >= 0.95 NDC (~50% of screen width; NDC spans 2.0)!
-          // Move closer until reached or collision/framing prevents it.
           const fillBonus =
-            coreWidthNDC >= 0.95
-              ? 165.0 - Math.abs(coreWidthNDC - 1.08) * 32.0
+            coreWidthNDC >= fillSpec.minFill
+              ? 165.0 - Math.abs(coreWidthNDC - fillSpec.peakFill) * (fillSpec.tightPeak ? 120.0 : 32.0)
               : coreWidthNDC * 155.0;
-          const openBonus = coreWidthNDC >= 0.95 && isWideClear ? 5.0 : 0.0;
+          const openBonus = coreWidthNDC >= fillSpec.minFill && isWideClear ? 5.0 : 0.0;
           const heightScore = 20.0 - Math.abs(coreHeightNDC - 0.85) * 16.0;
           const centerScore = 24.0 - Math.abs(coreProj.centerX) * 45.0;
           const hudClearBonus = coreProj.maxY <= 0.72 ? 6.0 : 0.0;
@@ -574,8 +588,8 @@ export class PaperPlaneTour {
     const fallbackPos = new THREE.Vector3(ex.viewPos.x, fallbackEyeY, ex.viewPos.z);
     const view = this._getExhibitViewingAngles(fallbackPos, ex);
     const fallbackPitch =
-      ex.id === 'sea_turtle'
-        ? THREE.MathUtils.clamp(Math.atan2(coreCenter.y + 0.04 - fallbackEyeY, fallbackDist), -0.68, 0.38)
+      ex.id === 'sea_turtle' || ex.id === 'triceratops'
+        ? THREE.MathUtils.clamp(Math.atan2(coreCenter.y + 0.04 - fallbackEyeY, fallbackDist), -0.72, 0.38)
         : view.pitch;
     return {
       x: ex.viewPos.x,
@@ -1058,7 +1072,8 @@ export class PaperPlaneTour {
         })();
     let curOv = curEval ? curEval.ov : 0;
 
-    if (curCoreW < 0.90) {
+    const fillSpec = this._getTargetFillSpec(ex);
+    if (curCoreW < fillSpec.liveMin) {
       const fwdX = -Math.sin(playerState.yaw);
       const fwdZ = -Math.cos(playerState.yaw);
       const rightX = -fwdZ;
@@ -1068,7 +1083,7 @@ export class PaperPlaneTour {
       const latOffsets = [0, 0.08, -0.08];
       const panTweaksDeg = [0, 2, -2, 4, -4];
 
-      for (let step = 0; step < maxSteps && curCoreW < 0.90; step++) {
+      for (let step = 0; step < maxSteps && curCoreW < fillSpec.liveMin; step++) {
         let accepted = null;
         for (const lat of latOffsets) {
           const nx = playerState.pos.x + fwdX * stepDist + rightX * lat;
@@ -1088,14 +1103,20 @@ export class PaperPlaneTour {
           const targetY =
             ex.id === 'sea_turtle'
               ? coreCenter.y + 0.04
+              : ex.id === 'triceratops'
+              ? coreCenter.y
               : coreCenter.y + Math.min(0.18, coreSize.y * 0.06);
           const baseYaw = Math.atan2(-edx, -edz);
-          const pitch = THREE.MathUtils.clamp(Math.atan2(targetY - ny, hDist), -0.68, 0.38);
+          const pitch = THREE.MathUtils.clamp(Math.atan2(targetY - ny, hDist), -0.72, 0.38);
 
           for (const panDeg of panTweaksDeg) {
             const yaw = baseYaw + THREE.MathUtils.degToRad(panDeg);
             const ev = evaluateAt(nx, ny, nz, yaw, pitch);
             if (ev && ev.coreW > curCoreW + 0.002) {
+              const nb = fillSpec.maxNdcBound;
+              if (ev.cp.minX < -nb || ev.cp.maxX > nb || ev.cp.minY < -nb || ev.cp.maxY > nb) {
+                continue;
+              }
               if (!accepted || ev.coreW > accepted.ev.coreW) {
                 accepted = { nx, ny, nz, yaw, pitch, hDist, ev };
               }

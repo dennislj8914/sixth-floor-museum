@@ -642,37 +642,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null, l
     pedG.add(ropeRing);
     parent.add(pedG);
 
-    const scannedSauropod = loadedModels && loadedModels.get(ex.id);
-    if (scannedSauropod) {
-      // Real Dreadnoughtus skeleton scan (sauropod-skeleton.glb):
-      // Raw bounds: ~21.35m (X, head at -X, tail at +X) x 5.42m (Y) x 2.79m (Z), feet around x=[-1.86..1.72].
-      // Scale to 8.4m display length so all 4 feet stand solidly centered on the 4.44m circular pedestal!
-      prepareScannedModel(scannedSauropod, { matteBone: true });
-      scannedSauropod.updateMatrixWorld(true);
-      const rawBox = new THREE.Box3().setFromObject(scannedSauropod);
-      const rawSize = rawBox.getSize(new THREE.Vector3());
-      const scale = 6.8 / (rawSize.x || 21.346);
-
-      const mount = new THREE.Group();
-      mount.position.set(0, 0.81, 0);
-      // Rotate -X (head/neck) to face frontDir (-0.343, 0.939): +PI/2 sends -X -> +Z, then -0.35 rad
-      mount.rotation.y = Math.PI / 2 - 0.35;
-
-      const inner = new THREE.Group();
-      inner.scale.setScalar(scale);
-      // Center on the 4 feet (raw x=-0.07, z=0.025) and rest rawBox.min.y cleanly on pedestal top (y=0)
-      inner.position.set(0.07 * scale, -rawBox.min.y * scale, -0.025 * scale);
-      inner.add(scannedSauropod);
-      mount.add(inner);
-      parent.add(mount);
-      addClickHitProxy(parent, mount, ex.id);
-
-      addDisplayBoard(parent, ex, new THREE.Vector3(-3.85, 0, 1.85), 0.45, '#7c5330');
-      addHotspotBeacon(parent, ex.id, 3.65);
-      return;
-    }
-
-    // Fallback: Articulated Procedural Sauropod Skeleton
+    // Articulated Procedural Brachiosaurus Skeleton (central hall centerpiece)
     const dino = new THREE.Group();
     dino.position.set(0, 0.81, 0);
     dino.rotation.y = -0.35;
@@ -827,21 +797,45 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null, l
   }
 
   function buildTriceratops(parent, ex) {
-    const topY = addStandardPedestal(parent, 3.0, 0.62, 2.2, false, 0, true);
-    const g = new THREE.Group();
-    g.position.set(0, topY, 0);
-    g.rotation.y = 0.52;
-
     const scannedTriceratops = loadedModels && loadedModels.get(ex.id);
     if (scannedTriceratops) {
-      // Real Smithsonian Triceratops horridus scan (triceratops-skeleton.glb, CC0):
-      // Raw bounds: 0.902m (X) x 0.532m (Y) x 1.900m (Z), upright +Y, head/frill facing +Z.
+      // Real Smithsonian Triceratops disarticulated skeleton scan (triceratops-skeleton.glb, CC0):
+      // Presented honestly laid flat on a low, wide museum fossil specimen study table (top = 0.55m),
+      // scaled to 3.4m long so visitors can inspect the laid-out fossil bones from an elevated ~35° angle!
+      const tableG = new THREE.Group();
+      tableG.userData.isPedestal = true;
+      tableG.rotation.y = 0.52;
+
+      const tblW = 2.35;
+      const tblD = 3.85;
+      const tblBase = new THREE.Mesh(new THREE.BoxGeometry(tblW + 0.14, 0.1, tblD + 0.14), greenTrimMat);
+      tblBase.position.y = 0.05;
+      tblBase.receiveShadow = true;
+      const tblBody = new THREE.Mesh(new THREE.BoxGeometry(tblW, 0.39, tblD), creamPedestalMat);
+      tblBody.position.y = 0.1 + 0.195;
+      tblBody.castShadow = true;
+      tblBody.receiveShadow = true;
+      const tblTop = new THREE.Mesh(new THREE.BoxGeometry(tblW + 0.08, 0.06, tblD + 0.08), woodPedestalMat);
+      tblTop.position.y = 0.52; // top surface at y = 0.55m!
+      tblTop.receiveShadow = true;
+      const trayMat = new THREE.MeshStandardMaterial({ color: 0x3b352e, roughness: 0.92 });
+      const studyTray = new THREE.Mesh(new THREE.BoxGeometry(tblW - 0.16, 0.014, tblD - 0.16), trayMat);
+      studyTray.position.y = 0.553;
+      studyTray.receiveShadow = true;
+      tableG.add(tblBase, tblBody, tblTop, studyTray);
+      parent.add(tableG);
+      addShadowDisc(parent, 2.35, 2.35, true);
+
       prepareScannedModel(scannedTriceratops);
       scannedTriceratops.updateMatrixWorld(true);
       const rawBox = new THREE.Box3().setFromObject(scannedTriceratops);
       const rawSize = rawBox.getSize(new THREE.Vector3());
       const rawCenter = rawBox.getCenter(new THREE.Vector3());
-      const scale = 3.6 / (rawSize.z || 1.9);
+      const scale = 3.4 / (rawSize.z || 1.9);
+
+      const g = new THREE.Group();
+      g.position.set(0, 0.56, 0);
+      g.rotation.y = 0.52;
 
       const inner = new THREE.Group();
       inner.scale.setScalar(scale);
@@ -852,9 +846,14 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null, l
       addClickHitProxy(parent, g, ex.id);
 
       addDisplayBoard(parent, ex, new THREE.Vector3(-0.35, 0, 2.45), 0.5, '#8c5a2b');
-      addHotspotBeacon(parent, ex.id, 2.35);
+      addHotspotBeacon(parent, ex.id, 2.15);
       return;
     }
+
+    const topY = addStandardPedestal(parent, 3.0, 0.62, 2.2, false, 0, true);
+    const g = new THREE.Group();
+    g.position.set(0, topY, 0);
+    g.rotation.y = 0.52;
 
     // Fallback: 4 articulated sturdy quadruped limbs with joints & toes
     addArticulatedLimb(g, -0.46, 0.5, 0.86, 0.095, 3);
@@ -1026,8 +1025,9 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null, l
     const scannedIchthyosaur = loadedModels && loadedModels.get(ex.id);
     if (scannedIchthyosaur) {
       // Real MNHNL Ichthyosaur TU867 scan (ichthyosaur-fossil.glb, CC BY 4.0):
-      // PCA-align the tilted Sketchfab slab flat into easel space (longest -> +X, height -> +Y, front face -> +Z)
-      // while preserving the inclined museum stand presentation (easel.rotation.x = -0.46)!
+      // Turn the tilted museum easel (+0.35 rad) so the fossil face aims squarely toward showcaseDir (+0.5, +0.866),
+      // keeping the tilted stand presentation and pulling arrival camera back so slab + stand fit cleanly!
+      g.rotation.y = 0.35;
       prepareScannedModel(scannedIchthyosaur);
       const e0 = new THREE.Vector3(-0.959, -0.14, 0.245).normalize();
       const e1 = new THREE.Vector3(-0.244, 0.848, -0.47).normalize();
@@ -1581,71 +1581,45 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null, l
 
     const scannedTurtle = loadedModels && loadedModels.get(ex.id);
     if (scannedTurtle) {
-      // Real Dundee Loggerhead Sea Turtle specimen scan (sea-turtle.glb, DUNUC 1506, CC BY 4.0):
-      // Presented on the open round ocean-themed platform (without the opaque cyan water lid) so the
-      // high-resolution specimen carapace texture & scutes read with full clarity from our high 3/4 view!
+      // Real complete Loggerhead Sea Turtle scan (sea-turtle.glb, ffishAsia-and-floraZia, CC0):
+      // Native Y-up (~90.8 x 27.5 x 76.0 units), head pointing +X (frontDir), resting on circular sand patch
+      // with baked photographic texture. Scale to 1.6m long sitting directly on the round ocean platform!
       const platformRim = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.036, 8, 28), brassMat);
       platformRim.rotation.x = Math.PI / 2;
       platformRim.position.y = 0.56;
       tankG.add(platformRim);
 
-      // Subtle dark-brass museum mount cradle supporting the specimen cleanly above the sandy platform
-      const mountPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.3, 12), brassMat);
-      mountPost.position.y = 0.72;
-      tankG.add(mountPost);
-
       addShadowDisc(parent, 1.75, 1.75, true);
 
-      // Perimeter reef coral accents around the circular sandy platform
+      // Perimeter reef coral accents around the outer edge of the round ocean platform
       const coralColors = [0xd96153, 0xe8934f, 0x3f966a, 0xc75c78];
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2 + 0.3;
-        const coralGeo = displaceRockyGeometry(new THREE.ConeGeometry(0.11, 0.34, 7, 3), 0.02, 9.0, i * 3.1);
+        const coralGeo = displaceRockyGeometry(new THREE.ConeGeometry(0.1, 0.3, 7, 3), 0.018, 9.0, i * 3.1);
         const coral = new THREE.Mesh(
           coralGeo,
           new THREE.MeshStandardMaterial({ color: coralColors[i % coralColors.length], roughness: 0.82 })
         );
-        coral.position.set(Math.cos(a) * 1.12, 0.72, Math.sin(a) * 1.12);
+        coral.position.set(Math.cos(a) * 1.24, 0.68, Math.sin(a) * 1.24);
         coral.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.16;
         tankG.add(coral);
       }
       parent.add(tankG);
 
-      // Level the Dundee scan: align dorsal PCA normal (-0.321, 0.914, 0.250) -> +Y,
-      // then yaw +135 deg (+0.75*PI) so the head faces +X (frontDir = (1, 0))!
       prepareScannedModel(scannedTurtle);
-      const qLevel = new THREE.Quaternion().setFromUnitVectors(
-        new THREE.Vector3(-0.321, 0.914, 0.25).normalize(),
-        new THREE.Vector3(0, 1, 0)
-      );
-      const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * 0.75);
-      const leveled = new THREE.Group();
-      leveled.quaternion.copy(qYaw).multiply(qLevel);
-      leveled.add(scannedTurtle);
-      leveled.updateMatrixWorld(true);
-
-      // Tight vertex bounds in leveled space so Sketchfab child AABB rotation does not distort scale
-      const tightBox = new THREE.Box3();
-      const tv = new THREE.Vector3();
-      leveled.traverse((o) => {
-        if (!o.isMesh || !o.geometry?.attributes?.position) return;
-        const pos = o.geometry.attributes.position;
-        const stride = Math.max(1, Math.floor(pos.count / 1200));
-        for (let i = 0; i < pos.count; i += stride) {
-          tv.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
-          tightBox.expandByPoint(tv);
-        }
-      });
-      const tightSize = tightBox.getSize(new THREE.Vector3());
-      const tightCenter = tightBox.getCenter(new THREE.Vector3());
-      const scale = 1.75 / Math.max(tightSize.x, tightSize.z, 1);
+      scannedTurtle.updateMatrixWorld(true);
+      const rawBox = new THREE.Box3().setFromObject(scannedTurtle);
+      const rawSize = rawBox.getSize(new THREE.Vector3());
+      const rawCenter = rawBox.getCenter(new THREE.Vector3());
+      const scale = 1.6 / (rawSize.x || 90.75);
 
       const turtleWrap = new THREE.Group();
-      turtleWrap.position.set(0, 0.78, 0);
+      // Place sand patch flush on the round platform top (y = 0.60m), head facing +X = frontDir!
+      turtleWrap.position.set(0, 0.6, 0);
       const inner = new THREE.Group();
       inner.scale.setScalar(scale);
-      inner.position.set(-tightCenter.x * scale, -tightBox.min.y * scale, -tightCenter.z * scale);
-      inner.add(leveled);
+      inner.position.set(-rawCenter.x * scale, -rawBox.min.y * scale, -rawCenter.z * scale);
+      inner.add(scannedTurtle);
       turtleWrap.add(inner);
       parent.add(turtleWrap);
       addClickHitProxy(parent, turtleWrap, ex.id);
@@ -1655,7 +1629,7 @@ export function buildExhibits(scene, colliders, shadowTex, spotPoolTex = null, l
       });
 
       addDisplayBoard(parent, ex, new THREE.Vector3(1.85, 0, 2.55), Math.PI / 2 - 0.3, '#1d7588');
-      addHotspotBeacon(parent, ex.id, 2.35);
+      addHotspotBeacon(parent, ex.id, 2.15);
       return;
     }
 

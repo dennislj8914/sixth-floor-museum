@@ -233,17 +233,16 @@ for (const [lx, ly, lz, col, inten, dist] of wingLights) {
 }
 
 // ============================================================================
-// Build Museum Architecture, Preload 5 Real Specimen GLBs & Build 21 Exhibits
+// Build Museum Architecture, Preload 4 Real Specimen GLBs & Build 21 Exhibits
 // ============================================================================
 setLoadingProgress(22, '正在建造升降機大堂、中央大堂與三個展廳…');
 const arch = buildArchitecture(scene);
 
 const SPECIMEN_GLBS = [
-  { id: 'brachiosaurus', url: './assets/models/sauropod-skeleton.glb', bytes: 6595496, label: '泰坦巨龍（無畏龍）' },
   { id: 'triceratops', url: './assets/models/triceratops-skeleton.glb', bytes: 1664348, label: '三角龍骨架' },
   { id: 'ichthyosaur', url: './assets/models/ichthyosaur-fossil.glb', bytes: 3741284, label: '魚龍化石' },
   { id: 'ammonite', url: './assets/models/ammonite-fossil.glb', bytes: 906572, label: '菊石化石' },
-  { id: 'sea_turtle', url: './assets/models/sea-turtle.glb', bytes: 3775304, label: '蠵龜標本' }
+  { id: 'sea_turtle', url: './assets/models/sea-turtle.glb', bytes: 7489008, label: '蠵龜標本' }
 ];
 
 async function preloadSpecimenModels() {
@@ -423,7 +422,7 @@ function teleportToExhibit(exhibitId) {
   if (!ex) return;
   paperTour.stop('teleport');
   controls.cancelAutoWalk();
-  if (ex.id === 'sea_turtle') {
+  if (ex.id === 'sea_turtle' || ex.id === 'triceratops') {
     const spot = paperTour._computeShowcaseSpot(ex);
     playerState.pos.set(spot.x, spot.eyeY, spot.z);
     playerState.yaw = spot.yaw;
@@ -434,7 +433,7 @@ function teleportToExhibit(exhibitId) {
     camera.rotation.set(playerState.pitch, playerState.yaw, 0, 'YXZ');
     camera.updateMatrixWorld(true);
     console.log(
-      `[showcase] sea_turtle camPos=(${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}) pitchDeg=${THREE.MathUtils.radToDeg(camera.rotation.x).toFixed(1)}`
+      `[showcase] ${ex.id} camPos=(${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}) pitchDeg=${THREE.MathUtils.radToDeg(camera.rotation.x).toFixed(1)}`
     );
   } else {
     holdElevatedEyeY = null;
